@@ -1,0 +1,98 @@
+{
+  "users": [
+    {
+      "user_id": 12,
+      "name": "Lukas Meier",
+      "email": "lukas.meier@example.ch",
+      "role": "owner"
+    },
+    {
+      "user_id": 15,
+      "name": "Elena Rossi",
+      "email": "elena.rossi@example.ch",
+      "role": "owner"
+    },
+    {
+      "user_id": 42,
+      "name": "Anna Keller",
+      "email": "anna.keller@example.ch",
+      "role": "renter"
+    },
+    {
+      "user_id": 48,
+      "name": "Marc Weber",
+      "email": "marc.weber@example.ch",
+      "role": "renter"
+    }
+  ],
+  "vehicles": [
+    {
+      "vehicle_id": 105,
+      "owner_id": 12,
+      "make": "VW",
+      "model": "ID.3 Pro",
+      "year": 2024,
+      "license_plate": "BS-48291",
+      "location": "Basel",
+      "transmission": "automatic",
+      "fuel_type": "electric",
+      "seats": 5,
+      "daily_rate_chf": 75.0,
+      "is_active": true
+    },
+    {
+      "vehicle_id": 106,
+      "owner_id": 12,
+      "make": "Skoda",
+      "model": "Octavia Combi",
+      "year": 2023,
+      "license_plate": "BS-19402",
+      "location": "Basel",
+      "transmission": "automatic",
+      "fuel_type": "hybrid",
+      "seats": 5,
+      "daily_rate_chf": 65.0,
+      "is_active": true
+    },
+    {
+      "vehicle_id": 201,
+      "owner_id": 15,
+      "make": "Tesla",
+      "model": "Model 3 Long Range",
+      "year": 2025,
+      "license_plate": "ZH-88310",
+      "location": "Zurich",
+      "transmission": "automatic",
+      "fuel_type": "electric",
+      "seats": 5,
+      "daily_rate_chf": 95.0,
+      "is_active": true
+    }
+  ],
+  "bookings": [
+    {
+      "booking_id": 9001,
+      "vehicle_id": 201,
+      "renter_id": 42,
+      "start_date": "2026-11-20",
+      "end_date": "2026-11-22",
+      "rental_days": 2,
+      "total_price_chf": 190.0,
+      "status": "CONFIRMED",
+      "notes": "Business trip to Zurich.",
+      "created_at": "2026-11-10T09:15:00Z"
+    },
+    {
+      "booking_id": 9005,
+      "vehicle_id": 105,
+      "renter_id": 48,
+      "start_date": "2026-12-01",
+      "end_date": "2026-12-03",
+      "rental_days": 2,
+      "total_price_chf": 150.0,
+      "status": "CONFIRMED",
+      "notes": "Moving small boxes in Basel.",
+      "created_at": "2026-11-12T16:40:00Z"
+    }
+  ]
+}

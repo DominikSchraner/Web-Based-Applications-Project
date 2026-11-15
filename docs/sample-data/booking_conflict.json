@@ -1,0 +1,6 @@
+{
+  "detail": {
+    "error": "VEHICLE_UNAVAILABLE",
+    "message": "Vehicle 105 is already booked for the selected dates (2026-12-01 to 2026-12-03)."
+  }
+}

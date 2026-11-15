@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 560" width="100%" height="100%" font-family="Inter, Arial, sans-serif">
+  <!-- Background -->
+  <rect width="960" height="560" fill="#f8fafc" rx="12"/>
+
+  <!-- Header -->
+  <rect width="960" height="64" fill="#ffffff" stroke="#e2e8f0"/>
+  <text x="36" y="40" font-size="22" font-weight="bold" fill="#0f3d7a">EasyDrive</text>
+  <text x="200" y="38" font-size="14" font-weight="bold" fill="#0f3d7a">My Bookings &amp; Owner Approvals</text>
+  <text x="450" y="38" font-size="14" fill="#64748b">My Fleet (CRUD)</text>
+
+  <!-- Left Panel: Renter View (My Bookings) -->
+  <rect x="36" y="88" width="430" height="440" rx="10" fill="#ffffff" stroke="#cbd5e1"/>
+  <text x="56" y="122" font-size="18" font-weight="bold" fill="#0f172a">Renter View — My Bookings</text>
+  <text x="56" y="142" font-size="12" fill="#64748b">GET /api/v1/bookings?renter_id=42</text>
+
+  <!-- Booking Card 1 (PENDING) -->
+  <rect x="56" y="162" width="390" height="150" rx="8" fill="#f8fafc" stroke="#e2e8f0"/>
+  <text x="72" y="188" font-size="15" font-weight="bold" fill="#0f172a">Booking #9012 · VW ID.3 Pro</text>
+  <rect x="346" y="172" width="84" height="24" rx="12" fill="#fef3c7"/>
+  <text x="362" y="188" font-size="11" font-weight="bold" fill="#b45309">PENDING</text>
+  <text x="72" y="212" font-size="13" fill="#475569">Dates: 2026-12-10 to 2026-12-12 (2 days)</text>
+  <text x="72" y="232" font-size="13" fill="#475569">Total Price: CHF 150.00 · Location: Basel</text>
+  <rect x="72" y="256" width="140" height="34" rx="6" fill="#fee2e2" stroke="#f87171"/>
+  <text x="92" y="278" font-size="12" font-weight="bold" fill="#b91c1c">Cancel Booking</text>
+
+  <!-- Booking Card 2 (CONFIRMED) -->
+  <rect x="56" y="330" width="390" height="150" rx="8" fill="#f8fafc" stroke="#e2e8f0"/>
+  <text x="72" y="356" font-size="15" font-weight="bold" fill="#0f172a">Booking #9001 · Tesla Model 3</text>
+  <rect x="336" y="340" width="94" height="24" rx="12" fill="#d1fae5"/>
+  <text x="348" y="356" font-size="11" font-weight="bold" fill="#047857">CONFIRMED</text>
+  <text x="72" y="380" font-size="13" fill="#475569">Dates: 2026-11-20 to 2026-11-22 (2 days)</text>
+  <text x="72" y="400" font-size="13" fill="#475569">Total Price: CHF 190.00 · Location: Zurich</text>
+  <text x="72" y="440" font-size="12" fill="#047857">✓ Approved by Owner · Ready for Pickup</text>
+
+  <!-- Right Panel: Owner Dashboard (Fleet & Requests) -->
+  <rect x="494" y="88" width="430" height="440" rx="10" fill="#ffffff" stroke="#cbd5e1"/>
+  <text x="514" y="122" font-size="18" font-weight="bold" fill="#0f172a">Owner View — Incoming Requests &amp; Fleet</text>
+  <text x="514" y="142" font-size="12" fill="#64748b">PATCH /api/v1/bookings/9012 · Owner #12</text>
+
+  <!-- Incoming Request Card -->
+  <rect x="514" y="162" width="390" height="165" rx="8" fill="#eff6ff" stroke="#93c5fd"/>
+  <text x="530" y="188" font-size="15" font-weight="bold" fill="#1e3a8a">Action Required: Booking #9012</text>
+  <text x="530" y="212" font-size="13" fill="#1e40af">Vehicle: #105 VW ID.3 Pro (BS-48291)</text>
+  <text x="530" y="232" font-size="13" fill="#1e40af">Renter #42 (Anna Keller) · 2026-12-10 → 2026-12-12</text>
+  <text x="530" y="252" font-size="12" fill="#3b82f6">Note: "Weekend trip, pickup at 09:00."</text>
+
+  <rect x="530" y="272" width="165" height="36" rx="6" fill="#059669"/>
+  <text x="558" y="295" font-size="12" font-weight="bold" fill="#ffffff">Approve (CONFIRMED)</text>
+  <rect x="710" y="272" width="165" height="36" rx="6" fill="#ffffff" stroke="#dc2626"/>
+  <text x="742" y="295" font-size="12" font-weight="bold" fill="#dc2626">Decline (CANCELLED)</text>
+
+  <!-- Owner Vehicle Listing Summary -->
+  <rect x="514" y="346" width="390" height="150" rx="8" fill="#f8fafc" stroke="#e2e8f0"/>
+  <text x="530" y="372" font-size="15" font-weight="bold" fill="#0f172a">My Listed Vehicle #105 — VW ID.3 Pro</text>
+  <text x="530" y="396" font-size="13" fill="#475569">Rate: CHF 75.00/day · Status: Active (is_active: true)</text>
+  <text x="530" y="416" font-size="12" fill="#64748b">Rule 5: Hard delete blocked while active bookings exist.</text>
+  <rect x="530" y="438" width="110" height="34" rx="6" fill="#e2e8f0"/>
+  <text x="554" y="460" font-size="12" font-weight="bold" fill="#1e293b">Edit Rate</text>
+  <rect x="654" y="438" width="140" height="34" rx="6" fill="#fef2f2" stroke="#f87171"/>
+  <text x="670" y="460" font-size="12" font-weight="bold" fill="#b91c1c">Deactivate Car</text>
+</svg>

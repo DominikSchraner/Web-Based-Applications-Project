@@ -1,0 +1,392 @@
+openapi: 3.0.3
+info:
+  title: EasyDrive — Peer-to-Peer Vehicle Rental API
+  description: >-
+    REST API contract for EasyDrive (Web-based Applications HS26 — Milestone 2).
+    Supports public vehicle discovery by city and date range, owner fleet CRUD,
+    and conflict-checked renter booking management.
+  version: 1.0.0
+servers:
+  - url: http://127.0.0.1:8000
+    description: Local FastAPI development server
+paths:
+  /api/v1/vehicles:
+    get:
+      tags: [Vehicles]
+      summary: Search and filter available vehicles
+      parameters:
+        - name: location
+          in: query
+          required: false
+          description: Filter by city name (case-insensitive, e.g., Basel, Zurich)
+          schema:
+            type: string
+            example: Basel
+        - name: start_date
+          in: query
+          required: false
+          description: Desired rental start date (YYYY-MM-DD)
+          schema:
+            type: string
+            format: date
+            example: "2026-12-10"
+        - name: end_date
+          in: query
+          required: false
+          description: Desired rental end date (YYYY-MM-DD)
+          schema:
+            type: string
+            format: date
+            example: "2026-12-12"
+        - name: include_inactive
+          in: query
+          required: false
+          schema:
+            type: boolean
+            default: false
+      responses:
+        "200":
+          description: List of matching available vehicles
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Vehicle"
+        "400":
+          description: Invalid search date range
+    post:
+      tags: [Vehicles]
+      summary: Create a new vehicle listing
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/VehicleCreate"
+      responses:
+        "201":
+          description: Vehicle listing created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Vehicle"
+        "422":
+          description: Validation error (e.g., non-positive daily rate)
+
+  /api/v1/vehicles/{vehicle_id}:
+    get:
+      tags: [Vehicles]
+      summary: Retrieve vehicle details by ID
+      parameters:
+        - name: vehicle_id
+          in: path
+          required: true
+          schema:
+            type: integer
+            example: 105
+      responses:
+        "200":
+          description: Vehicle details
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Vehicle"
+        "404":
+          description: Vehicle not found
+    put:
+      tags: [Vehicles]
+      summary: Update vehicle rate, location, or active status
+      parameters:
+        - name: vehicle_id
+          in: path
+          required: true
+          schema:
+            type: integer
+            example: 105
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/VehicleUpdate"
+      responses:
+        "200":
+          description: Updated vehicle object
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Vehicle"
+        "404":
+          description: Vehicle not found
+    delete:
+      tags: [Vehicles]
+      summary: Remove a vehicle listing (protected against active bookings)
+      parameters:
+        - name: vehicle_id
+          in: path
+          required: true
+          schema:
+            type: integer
+            example: 105
+      responses:
+        "200":
+          description: Vehicle removed
+        "404":
+          description: Vehicle not found
+        "409":
+          description: Conflict — vehicle has PENDING or CONFIRMED bookings
+
+  /api/v1/bookings:
+    get:
+      tags: [Bookings]
+      summary: List bookings filtered by renter, vehicle, or status
+      parameters:
+        - name: renter_id
+          in: query
+          required: false
+          schema:
+            type: integer
+            example: 42
+        - name: vehicle_id
+          in: query
+          required: false
+          schema:
+            type: integer
+            example: 105
+        - name: status
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [PENDING, CONFIRMED, CANCELLED, COMPLETED]
+      responses:
+        "200":
+          description: List of matching bookings
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Booking"
+    post:
+      tags: [Bookings]
+      summary: Create a conflict-checked vehicle booking
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BookingCreate"
+      responses:
+        "201":
+          description: Booking created with PENDING status and server-calculated price
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Booking"
+        "400":
+          description: Self-booking violation (owner cannot rent own car)
+        "404":
+          description: Target vehicle not found
+        "409":
+          description: Conflict — vehicle already booked for overlapping dates or inactive
+        "422":
+          description: Input validation error (e.g., end_date <= start_date)
+
+  /api/v1/bookings/{booking_id}:
+    get:
+      tags: [Bookings]
+      summary: Get booking details by ID
+      parameters:
+        - name: booking_id
+          in: path
+          required: true
+          schema:
+            type: integer
+            example: 9012
+      responses:
+        "200":
+          description: Booking details
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Booking"
+        "404":
+          description: Booking not found
+    patch:
+      tags: [Bookings]
+      summary: Approve (CONFIRMED) or cancel (CANCELLED) a booking
+      parameters:
+        - name: booking_id
+          in: path
+          required: true
+          schema:
+            type: integer
+            example: 9012
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BookingStatusUpdate"
+      responses:
+        "200":
+          description: Updated booking status
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Booking"
+        "404":
+          description: Booking not found
+        "409":
+          description: Invalid status transition
+
+components:
+  schemas:
+    VehicleCreate:
+      type: object
+      required: [owner_id, make, model, year, license_plate, location, daily_rate_chf]
+      properties:
+        owner_id:
+          type: integer
+          example: 12
+        make:
+          type: string
+          example: VW
+        model:
+          type: string
+          example: ID.3 Pro
+        year:
+          type: integer
+          example: 2024
+        license_plate:
+          type: string
+          example: BS-48291
+        location:
+          type: string
+          example: Basel
+        transmission:
+          type: string
+          enum: [automatic, manual]
+          default: automatic
+        fuel_type:
+          type: string
+          enum: [electric, hybrid, petrol, diesel]
+          default: electric
+        seats:
+          type: integer
+          default: 5
+        daily_rate_chf:
+          type: number
+          format: float
+          example: 75.0
+        is_active:
+          type: boolean
+          default: true
+
+    VehicleUpdate:
+      type: object
+      properties:
+        location:
+          type: string
+          example: Basel
+        daily_rate_chf:
+          type: number
+          format: float
+          example: 85.0
+        is_active:
+          type: boolean
+          example: true
+
+    Vehicle:
+      allOf:
+        - $ref: "#/components/schemas/VehicleCreate"
+        - type: object
+          required: [vehicle_id]
+          properties:
+            vehicle_id:
+              type: integer
+              example: 105
+
+    BookingCreate:
+      type: object
+      required: [vehicle_id, renter_id, start_date, end_date]
+      properties:
+        vehicle_id:
+          type: integer
+          example: 105
+        renter_id:
+          type: integer
+          example: 42
+        start_date:
+          type: string
+          format: date
+          example: "2026-12-10"
+        end_date:
+          type: string
+          format: date
+          example: "2026-12-12"
+        notes:
+          type: string
+          nullable: true
+          example: Weekend trip, pickup at 09:00.
+
+    BookingStatusUpdate:
+      type: object
+      required: [status]
+      properties:
+        status:
+          type: string
+          enum: [PENDING, CONFIRMED, CANCELLED, COMPLETED]
+          example: CONFIRMED
+
+    Booking:
+      type: object
+      required:
+        - booking_id
+        - vehicle_id
+        - renter_id
+        - start_date
+        - end_date
+        - rental_days
+        - total_price_chf
+        - status
+        - created_at
+      properties:
+        booking_id:
+          type: integer
+          example: 9012
+        vehicle_id:
+          type: integer
+          example: 105
+        renter_id:
+          type: integer
+          example: 42
+        start_date:
+          type: string
+          format: date
+          example: "2026-12-10"
+        end_date:
+          type: string
+          format: date
+          example: "2026-12-12"
+        rental_days:
+          type: integer
+          example: 2
+        total_price_chf:
+          type: number
+          format: float
+          example: 150.0
+        status:
+          type: string
+          enum: [PENDING, CONFIRMED, CANCELLED, COMPLETED]
+          example: PENDING
+        notes:
+          type: string
+          nullable: true
+          example: Weekend trip, pickup at 09:00.
+        created_at:
+          type: string
+          format: date-time
+          example: "2026-11-16T10:30:00Z"

@@ -1,0 +1,72 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 560" width="100%" height="100%" font-family="Inter, Arial, sans-serif">
+  <!-- Background -->
+  <rect width="960" height="560" fill="#f8fafc" rx="12"/>
+  
+  <!-- Header -->
+  <rect width="960" height="64" fill="#ffffff" stroke="#e2e8f0"/>
+  <text x="36" y="40" font-size="22" font-weight="bold" fill="#0f3d7a">EasyDrive</text>
+  <text x="420" y="38" font-size="14" fill="#475569">← Back to Basel Search Results</text>
+  <rect x="810" y="18" width="115" height="28" rx="14" fill="#e0e7ff"/>
+  <text x="826" y="36" font-size="12" font-weight="600" fill="#1e40af">Renter: #42</text>
+
+  <!-- Left Column: Vehicle Details -->
+  <rect x="36" y="88" width="540" height="220" rx="10" fill="#cbd5e1"/>
+  <text x="210" y="200" font-size="18" font-weight="bold" fill="#334155">[ Vehicle Photo: VW ID.3 Pro ]</text>
+  <rect x="52" y="104" width="110" height="26" rx="13" fill="#0f3d7a"/>
+  <text x="66" y="121" font-size="12" font-weight="bold" fill="#ffffff">Electric · 2024</text>
+
+  <text x="36" y="345" font-size="24" font-weight="bold" fill="#0f172a">VW ID.3 Pro (2024)</text>
+  <text x="36" y="370" font-size="14" fill="#475569">Location: Basel SBB · License Plate: BS-48291 · Hosted by Owner #12 (Lukas Meier)</text>
+
+  <!-- Specs Badges -->
+  <rect x="36" y="390" width="160" height="56" rx="8" fill="#ffffff" stroke="#cbd5e1"/>
+  <text x="52" y="414" font-size="12" fill="#64748b">Transmission</text>
+  <text x="52" y="434" font-size="14" font-weight="bold" fill="#0f172a">Automatic</text>
+
+  <rect x="212" y="390" width="160" height="56" rx="8" fill="#ffffff" stroke="#cbd5e1"/>
+  <text x="228" y="414" font-size="12" fill="#64748b">Fuel / Drive</text>
+  <text x="228" y="434" font-size="14" font-weight="bold" fill="#0f172a">Electric (420 km)</text>
+
+  <rect x="388" y="390" width="160" height="56" rx="8" fill="#ffffff" stroke="#cbd5e1"/>
+  <text x="404" y="414" font-size="12" fill="#64748b">Capacity</text>
+  <text x="404" y="434" font-size="14" font-weight="bold" fill="#0f172a">5 Seats · 4 Doors</text>
+
+  <!-- Feedback / Validation Banner -->
+  <rect x="36" y="466" width="540" height="60" rx="8" fill="#ecfdf5" stroke="#10b981"/>
+  <text x="54" y="492" font-size="13" font-weight="bold" fill="#065f46">✓ Vehicle Available for Selected Dates (2026-12-10 to 2026-12-12)</text>
+  <text x="54" y="512" font-size="12" fill="#047857">Rule 1 Check: No overlapping PENDING or CONFIRMED bookings found.</text>
+
+  <!-- Right Column: Booking Request Card -->
+  <rect x="604" y="88" width="320" height="438" rx="12" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5"/>
+  <text x="628" y="126" font-size="22" font-weight="bold" fill="#0f172a">CHF 75.00 <tspan font-size="14" font-weight="normal" fill="#64748b">/ day</tspan></text>
+  <line x1="628" y1="144" x2="900" y2="144" stroke="#e2e8f0"/>
+
+  <!-- Date Inputs -->
+  <text x="628" y="172" font-size="12" font-weight="bold" fill="#334155">START DATE</text>
+  <rect x="628" y="180" width="130" height="38" rx="6" fill="#f8fafc" stroke="#94a3b8"/>
+  <text x="640" y="204" font-size="13" fill="#0f172a">2026-12-10</text>
+
+  <text x="770" y="172" font-size="12" font-weight="bold" fill="#334155">END DATE</text>
+  <rect x="770" y="180" width="130" height="38" rx="6" fill="#f8fafc" stroke="#94a3b8"/>
+  <text x="782" y="204" font-size="13" fill="#0f172a">2026-12-12</text>
+
+  <!-- Notes Input -->
+  <text x="628" y="246" font-size="12" font-weight="bold" fill="#334155">TRIP NOTES (OPTIONAL)</text>
+  <rect x="628" y="254" width="272" height="52" rx="6" fill="#f8fafc" stroke="#94a3b8"/>
+  <text x="640" y="278" font-size="12" fill="#475569">Weekend trip, pickup at 09:00.</text>
+
+  <!-- Price Breakdown (Rule 3: Server-Side Calculation) -->
+  <rect x="628" y="324" width="272" height="96" rx="8" fill="#f1f5f9"/>
+  <text x="642" y="350" font-size="13" fill="#334155">CHF 75.00 × 2 days</text>
+  <text x="830" y="350" font-size="13" fill="#334155">CHF 150.00</text>
+  <text x="642" y="374" font-size="13" fill="#334155">Platform Fee</text>
+  <text x="838" y="374" font-size="13" fill="#334155">CHF 0.00</text>
+  <line x1="642" y1="388" x2="886" y2="388" stroke="#cbd5e1"/>
+  <text x="642" y="408" font-size="14" font-weight="bold" fill="#0f172a">Total (Server-Calculated)</text>
+  <text x="815" y="408" font-size="14" font-weight="bold" fill="#0f3d7a">CHF 150.00</text>
+
+  <!-- Submit Action -->
+  <rect x="628" y="438" width="272" height="44" rx="8" fill="#0f3d7a"/>
+  <text x="692" y="465" font-size="15" font-weight="bold" fill="#ffffff">Request Booking</text>
+  <text x="652" y="504" font-size="11" fill="#64748b">POST /api/v1/bookings → Status: PENDING</text>
+</svg>

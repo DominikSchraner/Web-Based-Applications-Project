@@ -1,0 +1,26 @@
+[
+  {
+    "booking_id": 9001,
+    "vehicle_id": 201,
+    "renter_id": 42,
+    "start_date": "2026-11-20",
+    "end_date": "2026-11-22",
+    "rental_days": 2,
+    "total_price_chf": 190.00,
+    "status": "CONFIRMED",
+    "notes": "Business trip to Zurich.",
+    "created_at": "2026-11-10T09:15:00Z"
+  },
+  {
+    "booking_id": 9005,
+    "vehicle_id": 105,
+    "renter_id": 48,
+    "start_date": "2026-12-01",
+    "end_date": "2026-12-03",
+    "rental_days": 2,
+    "total_price_chf": 150.00,
+    "status": "CONFIRMED",
+    "notes": "Moving small boxes in Basel.",
+    "created_at": "2026-11-12T16:40:00Z"
+  }
+]

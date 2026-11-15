@@ -1,0 +1,12 @@
+{
+  "booking_id": 9012,
+  "vehicle_id": 105,
+  "renter_id": 42,
+  "start_date": "2026-12-10",
+  "end_date": "2026-12-12",
+  "rental_days": 2,
+  "total_price_chf": 150.00,
+  "status": "PENDING",
+  "notes": "Weekend trip, pickup at 09:00.",
+  "created_at": "2026-11-16T10:30:00Z"
+}

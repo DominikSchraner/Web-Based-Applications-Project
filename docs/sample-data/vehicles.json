@@ -1,0 +1,44 @@
+[
+  {
+    "vehicle_id": 105,
+    "owner_id": 12,
+    "make": "VW",
+    "model": "ID.3 Pro",
+    "year": 2024,
+    "license_plate": "BS-48291",
+    "location": "Basel",
+    "transmission": "automatic",
+    "fuel_type": "electric",
+    "seats": 5,
+    "daily_rate_chf": 75.00,
+    "is_active": true
+  },
+  {
+    "vehicle_id": 106,
+    "owner_id": 12,
+    "make": "Skoda",
+    "model": "Octavia Combi",
+    "year": 2023,
+    "license_plate": "BS-19402",
+    "location": "Basel",
+    "transmission": "automatic",
+    "fuel_type": "hybrid",
+    "seats": 5,
+    "daily_rate_chf": 65.00,
+    "is_active": true
+  },
+  {
+    "vehicle_id": 201,
+    "owner_id": 15,
+    "make": "Tesla",
+    "model": "Model 3 Long Range",
+    "year": 2025,
+    "license_plate": "ZH-88310",
+    "location": "Zurich",
+    "transmission": "automatic",
+    "fuel_type": "electric",
+    "seats": 5,
+    "daily_rate_chf": 95.00,
+    "is_active": true
+  }
+]
