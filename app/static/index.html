@@ -1,0 +1,434 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>EasyDrive — Find the Perfect Car to Rent</title>
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+  <!-- Top Navigation Bar (Matches Mockups 1 & 2) -->
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a href="#all" class="brand" id="nav-brand">
+        <svg class="brand-icon" viewBox="0 0 36 24" fill="none" aria-hidden="true">
+          <path d="M5 15L8.5 7.5C9.2 6 10.7 5 12.4 5H23.6C25.3 5 26.8 6 27.5 7.5L31 15H5Z" stroke="#0f3d7a" stroke-width="2.4" stroke-linejoin="round"/>
+          <rect x="2" y="14" width="32" height="6" rx="3" fill="#0f3d7a"/>
+          <circle cx="9" cy="20" r="3" fill="#0f172a" stroke="#ffffff" stroke-width="1.5"/>
+          <circle cx="27" cy="20" r="3" fill="#0f172a" stroke="#ffffff" stroke-width="1.5"/>
+        </svg>
+        <span class="brand-text">EasyDrive</span>
+      </a>
+
+      <nav class="main-nav" aria-label="Primary Navigation">
+        <button type="button" class="nav-tab active" data-view="explore">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/>
+            <rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>
+          </svg>
+          <span>All</span>
+        </button>
+        <button type="button" class="nav-tab" data-view="catalog">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <path d="M14 16H9m10 0h3v-3.15a1 1 0 0 0-.84-.99L16 11l-2.7-3.6a1 1 0 0 0-.8-.4H5.24a2 2 0 0 0-1.8 1.1l-.8 1.63A6 6 0 0 0 2 12.42V16h2"/>
+            <circle cx="6.5" cy="16.5" r="2.5"/><circle cx="16.5" cy="16.5" r="2.5"/>
+          </svg>
+          <span>Cars</span>
+        </button>
+        <button type="button" class="nav-tab" data-view="bookings">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/>
+          </svg>
+          <span>My Bookings</span>
+          <span id="nav-booking-badge" class="badge-pill">2</span>
+        </button>
+        <button type="button" class="nav-tab" data-view="host">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/>
+            <line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/>
+          </svg>
+          <span>Host Dashboard</span>
+        </button>
+      </nav>
+
+      <div class="topbar-actions">
+        <div class="user-switcher">
+          <label for="active-user-select" class="visually-hidden">Active demo user</label>
+          <select id="active-user-select" name="active_user" title="Switch active user for testing Renter vs. Host rules">
+            <option value="42" data-role="renter">Anna Keller (Renter #42)</option>
+            <option value="48" data-role="renter">Marc Weber (Renter #48)</option>
+            <option value="12" data-role="owner">Lukas Meier (Host #12)</option>
+            <option value="15" data-role="owner">Elena Rossi (Host #15)</option>
+          </select>
+        </div>
+        <button type="button" id="btn-become-host" class="link-btn">Become a Host</button>
+        <button type="button" id="btn-reset-db" class="icon-pill-btn" title="Reset SQLite database to initial sample data">
+          Reset DB
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="page-container">
+    <!-- Global live status banner -->
+    <div id="global-toast" class="toast-banner" role="status" aria-live="polite" hidden></div>
+
+    <!-- VIEW 1: HERO & OVERVIEW (Mockup 1 + Mockup 2) -->
+    <section id="view-explore" class="view-section">
+      <div class="hero-wrapper">
+        <!-- Floating White Search Card on the Left (Mockup 1) -->
+        <div class="hero-card">
+          <h1 id="hero-search-heading">Find the Perfect Car to Rent on EasyDrive</h1>
+          <p class="hero-subtitle">Discover cars near you for your next journey.</p>
+
+          <search>
+            <form id="hero-search-form" action="/api/v1/vehicles" method="GET" aria-labelledby="hero-search-heading">
+              <div class="boxed-field">
+                <label for="hero-location">Location</label>
+                <input
+                  type="search"
+                  id="hero-location"
+                  name="location"
+                  placeholder="Near you (e.g. Basel, Zurich, Munich, Lake Como)"
+                  autocomplete="off"
+                  autocorrect="off"
+                  autocapitalize="none"
+                  spellcheck="false"
+                >
+              </div>
+
+              <div class="boxed-field-row">
+                <div class="boxed-field">
+                  <label for="hero-start-date">Pick-up Date</label>
+                  <input type="date" id="hero-start-date" name="start_date" value="2026-12-10" required>
+                </div>
+                <div class="boxed-field">
+                  <label for="hero-end-date">Return Date</label>
+                  <input type="date" id="hero-end-date" name="end_date" value="2026-12-12" required>
+                </div>
+              </div>
+
+              <div class="boxed-field">
+                <label for="hero-car-type">Car Type</label>
+                <select id="hero-car-type" name="car_type">
+                  <option value="Any">Any</option>
+                  <option value="Electric">Electric</option>
+                  <option value="SUV">SUV</option>
+                  <option value="Convertible">Convertible</option>
+                  <option value="Combi">Combi</option>
+                  <option value="Sports">Sports</option>
+                </select>
+              </div>
+
+              <button type="submit" class="btn-primary-search">Search</button>
+            </form>
+          </search>
+        </div>
+
+        <!-- Scenic Hero Image on the Right (Mockup 1) -->
+        <div class="hero-visual">
+          <img
+            src="https://images.unsplash.com/photo-1536700503339-1e4b06520771?auto=format&fit=crop&w=1400&q=85"
+            alt="Silver electric SUV driving along a scenic mountain lake road"
+            class="hero-banner-img"
+          >
+        </div>
+      </div>
+
+      <!-- 3 Value Proposition Columns (Exact text & layout from Mockup 1) -->
+      <section class="features-grid" aria-label="Platform highlights">
+        <article class="feature-item">
+          <div class="feature-icon" aria-hidden="true">
+            <svg width="28" height="28" viewBox="0 0 24 24" fill="#0f3d7a">
+              <path d="M12 2L4 5v6.09c0 5.05 3.41 9.76 8 10.91 4.59-1.15 8-5.86 8-10.91V5l-8-3zm-1.06 13.54L7.4 12l1.41-1.41 2.12 2.12 4.24-4.24 1.41 1.41-5.64 5.66z"/>
+            </svg>
+          </div>
+          <h2>Enjoy Flexibility</h2>
+          <p>Book with flexible cancellation policies to make changes easy if your plans change.</p>
+        </article>
+
+        <article class="feature-item">
+          <div class="feature-icon" aria-hidden="true">
+            <svg width="28" height="28" viewBox="0 0 24 24" fill="#0f3d7a">
+              <path d="M18.92 6.01C18.72 5.42 18.16 5 17.5 5h-11c-.66 0-1.21.42-1.42 1.01L3 12v8c0 .55.45 1 1 1h1c.55 0 1-.45 1-1v-1h12v1c0 .55.45 1 1 1h1c.55 0 1-.45 1-1v-8l-2.08-5.99zM6.5 16c-.83 0-1.5-.67-1.5-1.5S5.67 13 6.5 13s1.5.67 1.5 1.5S7.33 16 6.5 16zm11 0c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5zM5 11l1.5-4.5h11L19 11H5z"/>
+            </svg>
+          </div>
+          <h2>Over 1 Million Active Cars</h2>
+          <p>Connect with car hosts in over 100 countries and find the perfect ride.</p>
+        </article>
+
+        <article class="feature-item">
+          <div class="feature-icon" aria-hidden="true">
+            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#0f3d7a" stroke-width="2.2">
+              <line x1="4" y1="6" x2="20" y2="6"/><circle cx="9" cy="6" r="2" fill="#0f3d7a"/>
+              <line x1="4" y1="12" x2="20" y2="12"/><circle cx="15" cy="12" r="2" fill="#0f3d7a"/>
+              <line x1="4" y1="18" x2="20" y2="18"/><circle cx="10" cy="18" r="2" fill="#0f3d7a"/>
+            </svg>
+          </div>
+          <h2>More than 50 Filters for Custom Drives</h2>
+          <p>Choose your price range, car type, and other important features to find exactly what you need.</p>
+        </article>
+      </section>
+    </section>
+
+    <!-- VIEW 2: PILL SEARCH BAR & VEHICLE CATALOG (Mockup 2) -->
+    <section id="view-catalog" class="view-section">
+      <!-- Pill Search Bar from Mockup 2 -->
+      <search class="pill-search-container">
+        <form id="pill-search-form" class="pill-search-bar" action="/api/v1/vehicles" method="GET" aria-label="Quick vehicle filter">
+          <div class="pill-segment">
+            <label for="pill-location">Where</label>
+            <input
+              type="search"
+              id="pill-location"
+              name="location"
+              placeholder="Search destinations"
+              autocomplete="off"
+              autocorrect="off"
+              autocapitalize="none"
+              spellcheck="false"
+            >
+          </div>
+          <div class="pill-divider" aria-hidden="true"></div>
+          <div class="pill-segment pill-dates">
+            <label for="pill-start">When</label>
+            <div class="pill-date-inputs">
+              <input type="date" id="pill-start" name="start_date" value="2026-12-10" aria-label="Start date">
+              <span>–</span>
+              <input type="date" id="pill-end" name="end_date" value="2026-12-12" aria-label="End date">
+            </div>
+          </div>
+          <div class="pill-divider" aria-hidden="true"></div>
+          <div class="pill-segment">
+            <label for="pill-type">What</label>
+            <select id="pill-type" name="car_type">
+              <option value="Any">Add car type (Any)</option>
+              <option value="Electric">Electric</option>
+              <option value="SUV">SUV</option>
+              <option value="Convertible">Convertible</option>
+              <option value="Combi">Combi</option>
+              <option value="Sports">Sports</option>
+            </select>
+          </div>
+          <button type="submit" class="pill-submit-btn" aria-label="Search available vehicles">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2.5" aria-hidden="true">
+              <circle cx="11" cy="11" r="7"/><line x1="20" y1="20" x2="16.5" y2="16.5"/>
+            </svg>
+          </button>
+        </form>
+      </search>
+
+      <!-- Quick City Filter Chips -->
+      <div class="city-chips" role="group" aria-label="Filter by destination city">
+        <button type="button" class="chip active" data-city="">All Destinations</button>
+        <button type="button" class="chip" data-city="Basel">Basel</button>
+        <button type="button" class="chip" data-city="Zurich">Zurich</button>
+        <button type="button" class="chip" data-city="Munich">Munich</button>
+        <button type="button" class="chip" data-city="Lake Como">Lake Como</button>
+      </div>
+
+      <!-- Dynamic Vehicle Sections Container -->
+      <div id="vehicles-container" class="vehicles-sections" aria-live="polite">
+        <!-- Populated dynamically by app.js from GET /api/v1/vehicles -->
+      </div>
+    </section>
+
+    <!-- VIEW 3: RENTER BOOKINGS (Connected to SQLite GET/PATCH /api/v1/bookings) -->
+    <section id="view-bookings" class="view-section" hidden>
+      <div class="section-header-row">
+        <div>
+          <h2>My Bookings</h2>
+          <p class="section-sub">Connected to SQLite table <code>bookings</code> via <code>GET /api/v1/bookings</code>.</p>
+        </div>
+        <div class="filter-controls">
+          <label for="booking-filter-mode">View mode:</label>
+          <select id="booking-filter-mode">
+            <option value="current_user">Active Selected User Only</option>
+            <option value="all">All Bookings in Database</option>
+          </select>
+        </div>
+      </div>
+      <div id="renter-bookings-list" class="bookings-grid"></div>
+    </section>
+
+    <!-- VIEW 4: HOST / OWNER DASHBOARD (Fleet CRUD + Booking Approvals) -->
+    <section id="view-host" class="view-section" hidden>
+      <div class="host-grid">
+        <!-- Incoming Booking Requests for Host Approval -->
+        <div class="host-panel">
+          <h2>Incoming Booking Requests</h2>
+          <p class="section-sub">Approve (<code>CONFIRMED</code>) or Decline (<code>CANCELLED</code>) via <code>PATCH /api/v1/bookings/{id}</code>.</p>
+          <div id="host-requests-list" class="host-list"></div>
+        </div>
+
+        <!-- Add New Vehicle Form (POST /api/v1/vehicles) -->
+        <div class="host-panel">
+          <h2 id="add-car-heading">List a New Vehicle</h2>
+          <p class="section-sub">Saves directly to SQLite table <code>vehicles</code> via <code>POST /api/v1/vehicles</code>.</p>
+          <form id="add-vehicle-form" action="/api/v1/vehicles" method="POST" aria-labelledby="add-car-heading">
+            <div class="form-row-2">
+              <div class="field-group">
+                <label for="new-make">Make <span aria-hidden="true">*</span></label>
+                <input type="text" id="new-make" name="make" placeholder="e.g. Audi" required minlength="2">
+              </div>
+              <div class="field-group">
+                <label for="new-model">Model <span aria-hidden="true">*</span></label>
+                <input type="text" id="new-model" name="model" placeholder="e.g. Q4 e-tron" required minlength="1">
+              </div>
+            </div>
+
+            <div class="form-row-3">
+              <div class="field-group">
+                <label for="new-year">Year <span aria-hidden="true">*</span></label>
+                <input type="number" id="new-year" name="year" value="2025" min="1995" max="2030" required>
+              </div>
+              <div class="field-group">
+                <label for="new-plate">License Plate <span aria-hidden="true">*</span></label>
+                <input type="text" id="new-plate" name="license_plate" placeholder="BS-77120" required minlength="3" autocorrect="off" autocapitalize="characters">
+              </div>
+              <div class="field-group">
+                <label for="new-location">City <span aria-hidden="true">*</span></label>
+                <input type="text" id="new-location" name="location" placeholder="Basel" required minlength="2">
+              </div>
+            </div>
+
+            <div class="form-row-3">
+              <div class="field-group">
+                <label for="new-category">Category</label>
+                <select id="new-category" name="category">
+                  <option value="Electric">Electric</option>
+                  <option value="SUV">SUV</option>
+                  <option value="Convertible">Convertible</option>
+                  <option value="Combi">Combi</option>
+                  <option value="Sports">Sports</option>
+                </select>
+              </div>
+              <div class="field-group">
+                <label for="new-fuel">Fuel Type</label>
+                <select id="new-fuel" name="fuel_type">
+                  <option value="electric">Electric</option>
+                  <option value="hybrid">Hybrid</option>
+                  <option value="petrol">Petrol</option>
+                  <option value="diesel">Diesel</option>
+                </select>
+              </div>
+              <div class="field-group">
+                <label for="new-rate">Daily Rate (CHF) <span aria-hidden="true">*</span></label>
+                <input type="number" id="new-rate" name="daily_rate_chf" value="85" min="1" step="0.5" required>
+              </div>
+            </div>
+
+            <div class="field-group">
+              <label for="new-image">Photo URL (optional)</label>
+              <input type="url" id="new-image" name="image_url" placeholder="https://images.unsplash.com/photo-1549399542-7e3f8b79c341?auto=format&fit=crop&w=800&q=80">
+            </div>
+
+            <button type="submit" id="btn-create-vehicle" class="btn-primary-search">Create Vehicle Listing</button>
+          </form>
+
+          <hr class="panel-divider">
+          <h3>Manage Existing Fleet</h3>
+          <div id="host-fleet-list" class="host-list"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Native Modal Dialog for Vehicle Detail & Booking Request (Modern Web Guidance compliant) -->
+  <dialog id="booking-dialog" closedby="any" aria-labelledby="dialog-vehicle-title">
+    <div class="dialog-content">
+      <div class="dialog-header">
+        <div>
+          <span id="dialog-badge" class="guest-badge-inline">Guest favorite</span>
+          <h2 id="dialog-vehicle-title">VW ID.3 Pro</h2>
+          <p id="dialog-vehicle-subtitle" class="dialog-sub">Basel · License Plate: BS-48291</p>
+        </div>
+        <form method="dialog">
+          <button type="submit" value="cancel" class="dialog-close-btn" aria-label="Close booking dialog">✕</button>
+        </form>
+      </div>
+
+      <div class="dialog-body">
+        <div class="dialog-visual-col">
+          <img id="dialog-vehicle-img" src="" alt="" class="dialog-car-img">
+          <div class="specs-chips">
+            <span id="spec-transmission" class="spec-chip">Automatic</span>
+            <span id="spec-fuel" class="spec-chip">Electric</span>
+            <span id="spec-seats" class="spec-chip">5 Seats</span>
+            <span id="spec-owner" class="spec-chip">Host #12</span>
+          </div>
+        </div>
+
+        <form id="modal-booking-form" class="dialog-form-col" action="/api/v1/bookings" method="POST">
+          <input type="hidden" id="modal-vehicle-id" name="vehicle_id">
+
+          <div class="price-headline">
+            <strong id="modal-daily-rate">CHF 75.00</strong> <span>/ day</span>
+            <span id="modal-rating" class="rating-pill">★ 5.0</span>
+          </div>
+
+          <div class="boxed-field-row">
+            <div class="boxed-field">
+              <label for="modal-start-date">Pick-up Date <span aria-hidden="true">*</span></label>
+              <input type="date" id="modal-start-date" name="start_date" required autofocus>
+            </div>
+            <div class="boxed-field">
+              <label for="modal-end-date">Return Date <span aria-hidden="true">*</span></label>
+              <input type="date" id="modal-end-date" name="end_date" required>
+            </div>
+          </div>
+
+          <div class="boxed-field">
+            <label for="modal-notes">Trip Notes (optional)</label>
+            <textarea id="modal-notes" name="notes" rows="2" maxlength="500" placeholder="Weekend trip, pickup at 09:00."></textarea>
+          </div>
+
+          <!-- Server-matched Price Breakdown -->
+          <div class="price-breakdown-box">
+            <div class="price-line">
+              <span id="modal-calc-label">CHF 75.00 × 2 days</span>
+              <span id="modal-calc-subtotal">CHF 150.00</span>
+            </div>
+            <div class="price-line">
+              <span>Booking protection &amp; taxes</span>
+              <span>Included</span>
+            </div>
+            <div class="price-line total-line">
+              <span>Total (Server-validated)</span>
+              <strong id="modal-calc-total">CHF 150.00</strong>
+            </div>
+          </div>
+
+          <!-- Quick Demo Presets for Milestone 3 Coaching Verification -->
+          <div class="demo-presets">
+            <span class="preset-label">Quick coaching test presets:</span>
+            <div class="preset-btns">
+              <button type="button" id="preset-valid" class="preset-btn">Valid Dates (Dec 10–12)</button>
+              <button type="button" id="preset-conflict" class="preset-btn preset-warn">Trigger 409 Conflict (Dec 01–03)</button>
+              <button type="button" id="preset-invalid-dates" class="preset-btn preset-warn">Trigger Date Error (Dec 15→14)</button>
+            </div>
+          </div>
+
+          <!-- Feedback Alert inside Modal -->
+          <div id="modal-feedback" class="modal-alert" role="status" aria-live="polite" hidden></div>
+
+          <div class="dialog-actions">
+            <button type="submit" id="btn-submit-booking" class="btn-primary-search">
+              Request Booking (Save to SQLite)
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </dialog>
+
+  <footer class="site-footer">
+    <div class="footer-inner">
+      <span><strong>EasyDrive</strong> — Peer-to-Peer Vehicle Rental SaaS (Milestones 1, 2 &amp; 3)</span>
+      <span>Storage: <code>SQLite (data/easydrive.db)</code> · <a href="/docs" target="_blank" rel="noopener">OpenAPI / Swagger UI (/docs)</a></span>
+    </div>
+  </footer>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>

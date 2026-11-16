@@ -1,16 +1,24 @@
-"""Automated API and business rule tests for EasyDrive (Milestone 2)."""
+"""Automated API, SQLite persistence, and frontend integration tests for EasyDrive (Milestones 2 & 3)."""
 
 from fastapi.testclient import TestClient
 
 from app.main import app
-from app.storage import load_store, reset_store
+from app.storage import DEFAULT_DB_PATH, get_connection, load_store, reset_store
 
 client = TestClient(app)
 
 
 def setup_function() -> None:
-    """Reset the JSON store before each test for deterministic execution."""
+    """Reset the SQLite database and JSON snapshot before each test."""
     reset_store()
+
+
+def test_frontend_served_at_root() -> None:
+    """Milestone 3: GET / serves the connected EasyDrive HTML frontend."""
+    response = client.get("/")
+    assert response.status_code == 200
+    assert "Find the Perfect Car to Rent on EasyDrive" in response.text
+    assert 'id="booking-dialog"' in response.text
 
 
 def test_filter_available_vehicles_by_city_and_dates() -> None:
@@ -26,8 +34,8 @@ def test_filter_available_vehicles_by_city_and_dates() -> None:
     assert 106 in vehicle_ids
 
 
-def test_create_booking_success_and_persists_to_store() -> None:
-    """Creating a valid booking returns 201 Created, calculates price, and saves to store.json."""
+def test_create_booking_success_and_persists_to_sqlite() -> None:
+    """Creating a valid booking returns 201 Created, calculates price, and saves to SQLite (`data/easydrive.db`)."""
     payload = {
         "vehicle_id": 105,
         "renter_id": 42,
@@ -43,14 +51,20 @@ def test_create_booking_success_and_persists_to_store() -> None:
     assert data["total_price_chf"] == 150.00
     assert data["status"] == "PENDING"
 
-    # Verify persistence in data/store.json
-    store = load_store()
-    saved_ids = [b["booking_id"] for b in store["bookings"]]
-    assert 9012 in saved_ids
+    # Verify persistence directly in the SQLite database table `bookings`
+    assert DEFAULT_DB_PATH.exists()
+    with get_connection() as conn:
+        row = conn.execute(
+            "SELECT booking_id, total_price_chf, status FROM bookings WHERE booking_id = 9012"
+        ).fetchone()
+        assert row is not None
+        assert row["booking_id"] == 9012
+        assert float(row["total_price_chf"]) == 150.00
+        assert row["status"] == "PENDING"
 
 
-def test_create_booking_conflict_leaves_store_unchanged() -> None:
-    """Rule 1: Overlapping dates return 409 Conflict and do not modify stored bookings."""
+def test_create_booking_conflict_leaves_sqlite_unchanged() -> None:
+    """Rule 1: Overlapping dates return 409 Conflict and do not modify SQLite bookings."""
     before_count = len(load_store()["bookings"])
     payload = {
         "vehicle_id": 105,

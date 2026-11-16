@@ -1,4 +1,4 @@
-"""Business logic and domain rule enforcement for EasyDrive."""
+"""Business logic and domain rule enforcement for EasyDrive (SQLite-backed)."""
 
 from datetime import date, datetime, timezone
 from pathlib import Path
@@ -14,14 +14,21 @@ def dates_overlap(start_a: date, end_a: date, start_b: date, end_b: date) -> boo
     return start_a < end_b and start_b < end_a
 
 
+def list_users(store_path: Path = DEFAULT_STORE_PATH) -> List[Dict[str, Any]]:
+    """Return all registered users from the SQLite database."""
+    store = load_store(store_path)
+    return store.get("users", [])
+
+
 def list_available_vehicles(
     location: Optional[str] = None,
     start_date: Optional[date] = None,
     end_date: Optional[date] = None,
+    car_type: Optional[str] = None,
     include_inactive: bool = False,
     store_path: Path = DEFAULT_STORE_PATH,
 ) -> List[Dict[str, Any]]:
-    """Filter vehicles by active status, location (city), and date-range availability."""
+    """Filter vehicles by active status, city/location, car_type, and date-range availability."""
     if start_date and end_date and end_date <= start_date:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -36,8 +43,16 @@ def list_available_vehicles(
     for vehicle in vehicles:
         if not include_inactive and not vehicle.get("is_active", True):
             continue
-        if location and vehicle.get("location", "").lower() != location.strip().lower():
-            continue
+        if location and location.strip():
+            loc_query = location.strip().lower()
+            if loc_query not in vehicle.get("location", "").lower() and loc_query not in vehicle.get("make", "").lower() and loc_query not in vehicle.get("model", "").lower():
+                continue
+        if car_type and car_type.strip().lower() not in ("", "any", "all"):
+            ct_query = car_type.strip().lower()
+            v_cat = str(vehicle.get("category", "")).lower()
+            v_fuel = str(vehicle.get("fuel_type", "")).lower()
+            if ct_query != v_cat and ct_query != v_fuel:
+                continue
 
         if start_date and end_date:
             has_conflict = False
@@ -46,8 +61,8 @@ def list_available_vehicles(
                     continue
                 if booking["status"] not in ("PENDING", "CONFIRMED"):
                     continue
-                b_start = date.fromisoformat(booking["start_date"])
-                b_end = date.fromisoformat(booking["end_date"])
+                b_start = date.fromisoformat(str(booking["start_date"]))
+                b_end = date.fromisoformat(str(booking["end_date"]))
                 if dates_overlap(start_date, end_date, b_start, b_end):
                     has_conflict = True
                     break
@@ -72,7 +87,7 @@ def get_vehicle_by_id(vehicle_id: int, store_path: Path = DEFAULT_STORE_PATH) ->
 
 
 def create_vehicle(payload: VehicleCreate, store_path: Path = DEFAULT_STORE_PATH) -> Dict[str, Any]:
-    """Create a new vehicle listing for an existing owner."""
+    """Create a new vehicle listing for an existing owner in SQLite."""
     store = load_store(store_path)
     vehicles = store.get("vehicles", [])
     next_id = max((v["vehicle_id"] for v in vehicles), default=100) + 1
@@ -88,7 +103,7 @@ def create_vehicle(payload: VehicleCreate, store_path: Path = DEFAULT_STORE_PATH
 def update_vehicle(
     vehicle_id: int, payload: VehicleUpdate, store_path: Path = DEFAULT_STORE_PATH
 ) -> Dict[str, Any]:
-    """Update an existing vehicle's mutable fields (rate, location, active status)."""
+    """Update an existing vehicle's mutable fields (rate, location, active status) in SQLite."""
     store = load_store(store_path)
     for vehicle in store.get("vehicles", []):
         if vehicle["vehicle_id"] == vehicle_id:
@@ -136,7 +151,7 @@ def delete_vehicle(vehicle_id: int, store_path: Path = DEFAULT_STORE_PATH) -> Di
 
 def create_booking(payload: BookingCreate, store_path: Path = DEFAULT_STORE_PATH) -> Dict[str, Any]:
     """
-    Validate and create a new booking enforcing:
+    Validate and create a new booking in SQLite enforcing:
     - Rule 1: No double-booking for overlapping PENDING or CONFIRMED bookings (409 Conflict)
     - Rule 3: Server-side total_price_chf calculation (rental_days * daily_rate_chf)
     - Rule 4: Self-booking restriction (owner cannot rent their own vehicle)
@@ -180,8 +195,8 @@ def create_booking(payload: BookingCreate, store_path: Path = DEFAULT_STORE_PATH
             continue
         if existing["status"] not in ("PENDING", "CONFIRMED"):
             continue
-        existing_start = date.fromisoformat(existing["start_date"])
-        existing_end = date.fromisoformat(existing["end_date"])
+        existing_start = date.fromisoformat(str(existing["start_date"]))
+        existing_end = date.fromisoformat(str(existing["end_date"]))
         if dates_overlap(payload.start_date, payload.end_date, existing_start, existing_end):
             raise HTTPException(
                 status_code=status.HTTP_409_CONFLICT,

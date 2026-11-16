@@ -1,54 +1,88 @@
-"""FastAPI entrypoint and REST routes for EasyDrive (Milestone 2)."""
+"""FastAPI entrypoint serving the EasyDrive web frontend and REST API (Milestone 2 & 3)."""
 
+from contextlib import asynccontextmanager
 from datetime import date
-from typing import List, Optional
+from pathlib import Path
+from typing import AsyncIterator, List, Optional
 from fastapi import FastAPI, Query, status
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
 
 from app.models import (
     Booking,
     BookingCreate,
     BookingStatusUpdate,
+    User,
     Vehicle,
     VehicleCreate,
     VehicleUpdate,
 )
 from app import services
-from app.storage import reset_store
+from app.storage import ensure_db_initialized, reset_store
+
+STATIC_DIR = Path(__file__).resolve().parent / "static"
+STATIC_DIR.mkdir(parents=True, exist_ok=True)
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
+    """Initialize SQLite database tables and seed data on server startup."""
+    ensure_db_initialized()
+    yield
+
 
 app = FastAPI(
-    title="EasyDrive — Peer-to-Peer Vehicle Rental API",
+    title="EasyDrive — Peer-to-Peer Vehicle Rental API & Web App",
     description=(
-        "REST API for EasyDrive (Web-based Applications HS26 — Milestone 2). "
-        "Supports vehicle discovery, fleet management, and conflict-checked vehicle bookings."
+        "Full-stack FastAPI application for EasyDrive (Web-based Applications HS26 — Milestones 1–3). "
+        "Provides a connected HTML/CSS/JS frontend, REST API, and SQLite relational database."
     ),
-    version="1.0.0",
+    version="1.1.0",
+    lifespan=lifespan,
 )
 
+app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
 
-@app.get("/", tags=["Health"])
+
+@app.get("/", include_in_schema=False)
+def serve_frontend() -> FileResponse:
+    """Serve the EasyDrive single-page web application at the root URL."""
+    return FileResponse(str(STATIC_DIR / "index.html"))
+
+
+@app.get("/api/v1/health", tags=["Health"])
 def health_check() -> dict:
-    """Root health endpoint returning service status and documentation links."""
+    """API health endpoint returning service status, SQLite DB status, and documentation links."""
     return {
         "service": "EasyDrive API",
-        "version": "1.0.0",
+        "version": "1.1.0",
+        "database": "SQLite (data/easydrive.db)",
         "status": "ok",
         "docs": "/docs",
         "openapi": "/openapi.json",
     }
 
 
+@app.get("/api/v1/users", response_model=List[User], tags=["Users"])
+def get_users() -> List[dict]:
+    """List available demo users (Renters and Vehicle Owners) for role switching in the UI."""
+    return services.list_users()
+
+
 @app.get("/api/v1/vehicles", response_model=List[Vehicle], tags=["Vehicles"])
 def get_vehicles(
-    location: Optional[str] = Query(default=None, description="Filter by city (e.g., Basel, Zurich)"),
+    location: Optional[str] = Query(default=None, description="Filter by city (e.g., Basel, Zurich, Munich, Lake Como)"),
     start_date: Optional[date] = Query(default=None, description="Desired start date (YYYY-MM-DD)"),
     end_date: Optional[date] = Query(default=None, description="Desired end date (YYYY-MM-DD)"),
+    car_type: Optional[str] = Query(default=None, description="Filter by category (Electric, SUV, Convertible, Combi, Sports)"),
     include_inactive: bool = Query(default=False, description="Include deactivated listings"),
 ) -> List[dict]:
-    """List available vehicles with optional location and date-range availability filtering."""
+    """List available vehicles with optional location, car_type, and date-range availability filtering."""
     return services.list_available_vehicles(
         location=location,
         start_date=start_date,
         end_date=end_date,
+        car_type=car_type,
         include_inactive=include_inactive,
     )
 
@@ -121,10 +155,11 @@ def update_booking_status_endpoint(booking_id: int, payload: BookingStatusUpdate
 
 @app.post("/api/v1/reset", tags=["Development"])
 def reset_demo_data() -> dict:
-    """Reset `data/store.json` back to the clean initial sample dataset for repeatable testing."""
+    """Reset the SQLite database (`data/easydrive.db`) back to the initial sample dataset."""
     state = reset_store()
     return {
         "status": "reset",
+        "database": "data/easydrive.db",
         "vehicles_count": len(state["vehicles"]),
         "bookings_count": len(state["bookings"]),
     }

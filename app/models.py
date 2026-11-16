@@ -30,6 +30,12 @@ class VehicleBase(BaseModel):
     seats: int = Field(default=5, ge=1, le=9)
     daily_rate_chf: float = Field(..., gt=0, description="Daily rental rate in CHF (must be > 0)")
     is_active: bool = True
+    category: str = Field(default="Compact", description="Vehicle category (e.g., Electric, SUV, Convertible, Combi)")
+    rating: float = Field(default=5.0, ge=1.0, le=5.0)
+    image_url: Optional[str] = Field(
+        default="https://images.unsplash.com/photo-1549399542-7e3f8b79c341?auto=format&fit=crop&w=800&q=80",
+        description="URL of the vehicle photo",
+    )
 
 
 class VehicleCreate(VehicleBase):
@@ -40,6 +46,8 @@ class VehicleUpdate(BaseModel):
     location: Optional[str] = Field(default=None, min_length=2)
     daily_rate_chf: Optional[float] = Field(default=None, gt=0)
     is_active: Optional[bool] = None
+    category: Optional[str] = None
+    image_url: Optional[str] = None
 
 
 class Vehicle(VehicleBase):
