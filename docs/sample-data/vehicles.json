@@ -7,11 +7,13 @@
     "year": 2024,
     "license_plate": "BS-48291",
     "location": "Basel",
+    "category": "compact",
     "transmission": "automatic",
     "fuel_type": "electric",
     "seats": 5,
     "daily_rate_chf": 75.00,
-    "is_active": true
+    "is_active": true,
+    "description": "Quiet all-electric city hatchback with 420 km WLTP range and fast charging near Basel SBB."
   },
   {
     "vehicle_id": 106,
@@ -21,11 +23,13 @@
     "year": 2023,
     "license_plate": "BS-19402",
     "location": "Basel",
+    "category": "wagon",
     "transmission": "automatic",
     "fuel_type": "hybrid",
     "seats": 5,
     "daily_rate_chf": 65.00,
-    "is_active": true
+    "is_active": true,
+    "description": "Spacious plug-in hybrid estate ideal for family weekend trips, ski gear, or moving boxes."
   },
   {
     "vehicle_id": 201,
@@ -35,10 +39,60 @@
     "year": 2025,
     "license_plate": "ZH-88310",
     "location": "Zurich",
+    "category": "sedan",
     "transmission": "automatic",
     "fuel_type": "electric",
     "seats": 5,
     "daily_rate_chf": 95.00,
-    "is_active": true
+    "is_active": true,
+    "description": "Dual-motor AWD electric sedan with panoramic glass roof and Supercharger access in Zurich."
+  },
+  {
+    "vehicle_id": 202,
+    "owner_id": 15,
+    "make": "BMW",
+    "model": "X3 xDrive30e",
+    "year": 2024,
+    "license_plate": "BE-64120",
+    "location": "Bern",
+    "category": "suv",
+    "transmission": "automatic",
+    "fuel_type": "hybrid",
+    "seats": 5,
+    "daily_rate_chf": 110.00,
+    "is_active": true,
+    "description": "Comfortable all-wheel-drive plug-in hybrid SUV well suited for Alpine passes and Bernese Oberland trips."
+  },
+  {
+    "vehicle_id": 203,
+    "owner_id": 12,
+    "make": "VW",
+    "model": "Multivan Life",
+    "year": 2023,
+    "license_plate": "LU-31904",
+    "location": "Lucerne",
+    "category": "van",
+    "transmission": "automatic",
+    "fuel_type": "diesel",
+    "seats": 7,
+    "daily_rate_chf": 120.00,
+    "is_active": true,
+    "description": "Versatile 7-seat passenger van with flexible seating layout for group excursions around Lake Lucerne."
+  },
+  {
+    "vehicle_id": 204,
+    "owner_id": 15,
+    "make": "MINI",
+    "model": "Cooper S",
+    "year": 2022,
+    "license_plate": "GE-50218",
+    "location": "Geneva",
+    "category": "compact",
+    "transmission": "manual",
+    "fuel_type": "petrol",
+    "seats": 4,
+    "daily_rate_chf": 68.00,
+    "is_active": true,
+    "description": "Agile 6-speed manual hatchback for lakeside drives and easy downtown parking in Geneva."
   }
 ]

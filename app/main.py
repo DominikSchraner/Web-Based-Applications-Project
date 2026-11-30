@@ -1,40 +1,196 @@
-"""FastAPI entrypoint and REST routes for EasyDrive (Milestone 2)."""
+"""FastAPI entrypoint, authentication dependencies, REST routes, and static UI serving for EasyDrive."""
 
 from datetime import date
-from typing import List, Optional
-from fastapi import FastAPI, Query, status
+from pathlib import Path
+from typing import Any, Dict, List, Optional
+from fastapi import Depends, FastAPI, HTTPException, Query, Request, Response, status
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
 
+from app.auth import SESSION_COOKIE_NAME, SESSION_TTL_DAYS
 from app.models import (
+    AdminStats,
+    AdminUserUpdate,
+    AdminUserView,
+    AuthResponse,
+    BookedRange,
     Booking,
     BookingCreate,
     BookingStatusUpdate,
+    LoginRequest,
+    RegisterRequest,
+    User,
     Vehicle,
     VehicleCreate,
     VehicleUpdate,
 )
 from app import services
-from app.storage import reset_store
+from app.storage import init_db, reset_store
+
+STATIC_DIR = Path(__file__).resolve().parent / "static"
 
 app = FastAPI(
     title="EasyDrive — Peer-to-Peer Vehicle Rental API",
     description=(
-        "REST API for EasyDrive (Web-based Applications HS26 — Milestone 2). "
-        "Supports vehicle discovery, fleet management, and conflict-checked vehicle bookings."
+        "Full-stack REST API and Web UI for EasyDrive. Supports user registration/login with "
+        "role-based access control (renter, owner, admin), vehicle discovery and fleet CRUD, "
+        "conflict-checked CHF bookings, and a protected Admin Dashboard backed by SQLite."
     ),
-    version="1.0.0",
+    version="2.0.0",
 )
 
+# Ensure SQLite schema and demo seed data exist on startup
+init_db()
 
-@app.get("/", tags=["Health"])
-def health_check() -> dict:
-    """Root health endpoint returning service status and documentation links."""
+if STATIC_DIR.exists():
+    app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
+
+
+# ---------------------------------------------------------------------------
+# Authentication Dependencies
+# ---------------------------------------------------------------------------
+
+
+def _extract_token(request: Request) -> Optional[str]:
+    """Extract session token from Authorization Bearer header or HttpOnly session cookie."""
+    auth_header = request.headers.get("Authorization", "")
+    if auth_header.lower().startswith("bearer "):
+        token = auth_header[7:].strip()
+        if token:
+            return token
+    cookie_token = request.cookies.get(SESSION_COOKIE_NAME)
+    if cookie_token:
+        return cookie_token.strip()
+    return None
+
+
+def get_optional_user(request: Request) -> Optional[Dict[str, Any]]:
+    """Resolve authenticated user if a valid token/cookie is present; otherwise return None."""
+    token = _extract_token(request)
+    return services.resolve_user_from_token(token)
+
+
+def get_current_user(request: Request) -> Dict[str, Any]:
+    """Require an authenticated, active user (401 if missing/invalid)."""
+    user = get_optional_user(request)
+    if user is None:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail={
+                "error": "AUTHENTICATION_REQUIRED",
+                "message": "Authentication is required. Please log in to continue.",
+            },
+        )
+    return user
+
+
+def require_admin(current_user: Dict[str, Any] = Depends(get_current_user)) -> Dict[str, Any]:
+    """Require an authenticated administrator (403 Forbidden for non-admin roles)."""
+    if current_user.get("role") != "admin":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail={
+                "error": "ADMIN_REQUIRED",
+                "message": "Administrator privileges are required to access this resource.",
+            },
+        )
+    return current_user
+
+
+def _set_session_cookie(response: Response, token: str) -> None:
+    response.set_cookie(
+        key=SESSION_COOKIE_NAME,
+        value=token,
+        httponly=True,
+        samesite="lax",
+        max_age=SESSION_TTL_DAYS * 24 * 60 * 60,
+        path="/",
+    )
+
+
+# ---------------------------------------------------------------------------
+# Frontend & Health Routes
+# ---------------------------------------------------------------------------
+
+
+@app.get("/", include_in_schema=False)
+def serve_frontend() -> Any:
+    """Serve the EasyDrive web application (`app/static/index.html`)."""
+    index_path = STATIC_DIR / "index.html"
+    if index_path.exists():
+        return FileResponse(str(index_path))
     return {
         "service": "EasyDrive API",
-        "version": "1.0.0",
+        "version": "2.0.0",
         "status": "ok",
         "docs": "/docs",
         "openapi": "/openapi.json",
     }
+
+
+@app.get("/api/v1/health", tags=["Health"])
+def health_check() -> dict:
+    """Health endpoint returning service status and documentation links."""
+    return {
+        "service": "EasyDrive API",
+        "version": "2.0.0",
+        "status": "ok",
+        "storage": "sqlite (data/easydrive.db)",
+        "docs": "/docs",
+        "openapi": "/openapi.json",
+    }
+
+
+# ---------------------------------------------------------------------------
+# Authentication Routes
+# ---------------------------------------------------------------------------
+
+
+@app.post(
+    "/api/v1/auth/register",
+    response_model=AuthResponse,
+    status_code=status.HTTP_201_CREATED,
+    tags=["Auth"],
+)
+def register_endpoint(payload: RegisterRequest, response: Response) -> dict:
+    """Register a new renter or owner account and establish an authenticated session."""
+    result = services.register_user(payload)
+    _set_session_cookie(response, result["access_token"])
+    return result
+
+
+@app.post("/api/v1/auth/login", response_model=AuthResponse, tags=["Auth"])
+def login_endpoint(payload: LoginRequest, response: Response) -> dict:
+    """Authenticate an existing account with email & password and issue a session token + cookie."""
+    result = services.login_user(payload)
+    _set_session_cookie(response, result["access_token"])
+    return result
+
+
+@app.post("/api/v1/auth/logout", tags=["Auth"])
+def logout_endpoint(request: Request, response: Response) -> dict:
+    """Log out the current session and clear the session cookie."""
+    token = _extract_token(request)
+    result = services.logout_session(token)
+    response.delete_cookie(key=SESSION_COOKIE_NAME, path="/")
+    return result
+
+
+@app.get("/api/v1/auth/me", response_model=User, tags=["Auth"])
+def me_endpoint(current_user: Dict[str, Any] = Depends(get_current_user)) -> dict:
+    """Return the currently authenticated user profile."""
+    return current_user
+
+
+@app.post("/api/v1/auth/become-host", response_model=User, tags=["Auth"])
+def become_host_endpoint(current_user: Dict[str, Any] = Depends(get_current_user)) -> dict:
+    """Upgrade the currently authenticated renter to an owner (host) role."""
+    return services.upgrade_to_host(current_user)
+
+
+# ---------------------------------------------------------------------------
+# Vehicle Routes
+# ---------------------------------------------------------------------------
 
 
 @app.get("/api/v1/vehicles", response_model=List[Vehicle], tags=["Vehicles"])
@@ -43,13 +199,33 @@ def get_vehicles(
     start_date: Optional[date] = Query(default=None, description="Desired start date (YYYY-MM-DD)"),
     end_date: Optional[date] = Query(default=None, description="Desired end date (YYYY-MM-DD)"),
     include_inactive: bool = Query(default=False, description="Include deactivated listings"),
+    category: Optional[str] = Query(
+        default=None, description="Filter by category (compact, sedan, wagon, suv, van, luxury)"
+    ),
+    transmission: Optional[str] = Query(default=None, description="Filter by transmission (automatic, manual)"),
+    fuel_type: Optional[str] = Query(
+        default=None, description="Filter by fuel type (electric, hybrid, petrol, diesel)"
+    ),
+    min_seats: Optional[int] = Query(default=None, ge=1, le=9, description="Minimum number of seats"),
+    min_daily_rate: Optional[float] = Query(default=None, ge=0, description="Minimum daily rate in CHF"),
+    max_daily_rate: Optional[float] = Query(default=None, gt=0, description="Maximum daily rate in CHF"),
+    owner_id: Optional[int] = Query(default=None, description="Filter by vehicle owner_id"),
+    q: Optional[str] = Query(default=None, description="Free-text search across make, model, city, specs"),
 ) -> List[dict]:
-    """List available vehicles with optional location and date-range availability filtering."""
+    """List available vehicles with optional city, date-range, category, price, and specification filters."""
     return services.list_available_vehicles(
         location=location,
         start_date=start_date,
         end_date=end_date,
         include_inactive=include_inactive,
+        category=category,
+        transmission=transmission,
+        fuel_type=fuel_type,
+        min_seats=min_seats,
+        min_daily_rate=min_daily_rate,
+        max_daily_rate=max_daily_rate,
+        owner_id=owner_id,
+        q=q,
     )
 
 
@@ -59,27 +235,52 @@ def get_vehicle(vehicle_id: int) -> dict:
     return services.get_vehicle_by_id(vehicle_id)
 
 
+@app.get(
+    "/api/v1/vehicles/{vehicle_id}/availability",
+    response_model=List[BookedRange],
+    tags=["Vehicles"],
+)
+def get_vehicle_availability_endpoint(vehicle_id: int) -> List[dict]:
+    """Return active (PENDING or CONFIRMED) booked date ranges for a vehicle."""
+    return services.get_vehicle_availability(vehicle_id)
+
+
 @app.post(
     "/api/v1/vehicles",
     response_model=Vehicle,
     status_code=status.HTTP_201_CREATED,
     tags=["Vehicles"],
 )
-def create_vehicle_endpoint(payload: VehicleCreate) -> dict:
-    """Create a new vehicle listing for an owner."""
-    return services.create_vehicle(payload)
+def create_vehicle_endpoint(
+    payload: VehicleCreate,
+    current_user: Optional[Dict[str, Any]] = Depends(get_optional_user),
+) -> dict:
+    """Create a new vehicle listing for an owner or administrator."""
+    return services.create_vehicle(payload, current_user=current_user)
 
 
 @app.put("/api/v1/vehicles/{vehicle_id}", response_model=Vehicle, tags=["Vehicles"])
-def update_vehicle_endpoint(vehicle_id: int, payload: VehicleUpdate) -> dict:
-    """Update a vehicle's daily rate, location, or active status."""
-    return services.update_vehicle(vehicle_id, payload)
+def update_vehicle_endpoint(
+    vehicle_id: int,
+    payload: VehicleUpdate,
+    current_user: Optional[Dict[str, Any]] = Depends(get_optional_user),
+) -> dict:
+    """Update a vehicle's daily rate, location, specifications, or active status."""
+    return services.update_vehicle(vehicle_id, payload, current_user=current_user)
 
 
 @app.delete("/api/v1/vehicles/{vehicle_id}", tags=["Vehicles"])
-def delete_vehicle_endpoint(vehicle_id: int) -> dict:
-    """Remove a vehicle listing if no PENDING or CONFIRMED bookings exist."""
-    return services.delete_vehicle(vehicle_id)
+def delete_vehicle_endpoint(
+    vehicle_id: int,
+    current_user: Optional[Dict[str, Any]] = Depends(get_optional_user),
+) -> dict:
+    """Remove a vehicle listing if no PENDING or CONFIRMED bookings exist (Rule 5)."""
+    return services.delete_vehicle(vehicle_id, current_user=current_user)
+
+
+# ---------------------------------------------------------------------------
+# Booking Routes
+# ---------------------------------------------------------------------------
 
 
 @app.post(
@@ -88,22 +289,31 @@ def delete_vehicle_endpoint(vehicle_id: int) -> dict:
     status_code=status.HTTP_201_CREATED,
     tags=["Bookings"],
 )
-def create_booking_endpoint(payload: BookingCreate) -> dict:
-    """Create a new booking after validating date ranges, conflicts, and server-side price."""
-    return services.create_booking(payload)
+def create_booking_endpoint(
+    payload: BookingCreate,
+    current_user: Optional[Dict[str, Any]] = Depends(get_optional_user),
+) -> dict:
+    """Create a new booking after validating date ranges, conflicts, self-booking, and server-side CHF price."""
+    return services.create_booking(payload, current_user=current_user)
 
 
 @app.get("/api/v1/bookings", response_model=List[Booking], tags=["Bookings"])
 def get_bookings(
     renter_id: Optional[int] = Query(default=None, description="Filter by renter user_id"),
     vehicle_id: Optional[int] = Query(default=None, description="Filter by vehicle_id"),
+    owner_id: Optional[int] = Query(default=None, description="Filter by vehicle owner user_id"),
     status_filter: Optional[str] = Query(
-        default=None, alias="status", description="Filter by status (PENDING, CONFIRMED, CANCELLED)"
+        default=None,
+        alias="status",
+        description="Filter by status (PENDING, CONFIRMED, CANCELLED, COMPLETED)",
     ),
 ) -> List[dict]:
-    """List bookings filtered by renter, vehicle, or status."""
+    """List bookings filtered by renter, vehicle, owner, or status."""
     return services.list_bookings(
-        renter_id=renter_id, vehicle_id=vehicle_id, status_filter=status_filter
+        renter_id=renter_id,
+        vehicle_id=vehicle_id,
+        owner_id=owner_id,
+        status_filter=status_filter,
     )
 
 
@@ -114,17 +324,98 @@ def get_booking(booking_id: int) -> dict:
 
 
 @app.patch("/api/v1/bookings/{booking_id}", response_model=Booking, tags=["Bookings"])
-def update_booking_status_endpoint(booking_id: int, payload: BookingStatusUpdate) -> dict:
-    """Approve (CONFIRMED) or cancel (CANCELLED) a booking."""
-    return services.update_booking_status(booking_id, payload)
+def update_booking_status_endpoint(
+    booking_id: int,
+    payload: BookingStatusUpdate,
+    current_user: Optional[Dict[str, Any]] = Depends(get_optional_user),
+) -> dict:
+    """Approve (CONFIRMED), cancel (CANCELLED), or complete (COMPLETED) a booking."""
+    return services.update_booking_status(booking_id, payload, current_user=current_user)
+
+
+# ---------------------------------------------------------------------------
+# Admin Routes (Strictly role == "admin")
+# ---------------------------------------------------------------------------
+
+
+@app.get("/api/v1/admin/stats", response_model=AdminStats, tags=["Admin"])
+def admin_stats_endpoint(_admin: Dict[str, Any] = Depends(require_admin)) -> dict:
+    """Return platform-wide KPIs (users, vehicles, bookings by status, CHF volume & revenue)."""
+    return services.get_admin_stats()
+
+
+@app.get("/api/v1/admin/users", response_model=List[AdminUserView], tags=["Admin"])
+def admin_users_endpoint(_admin: Dict[str, Any] = Depends(require_admin)) -> List[dict]:
+    """List all users with their vehicle and booking counts."""
+    return services.admin_list_users()
+
+
+@app.patch("/api/v1/admin/users/{user_id}", response_model=User, tags=["Admin"])
+def admin_update_user_endpoint(
+    user_id: int,
+    payload: AdminUserUpdate,
+    admin_user: Dict[str, Any] = Depends(require_admin),
+) -> dict:
+    """Update a user's role or active status."""
+    return services.admin_update_user(user_id, payload, admin_user=admin_user)
+
+
+@app.get("/api/v1/admin/vehicles", response_model=List[Vehicle], tags=["Admin"])
+def admin_vehicles_endpoint(_admin: Dict[str, Any] = Depends(require_admin)) -> List[dict]:
+    """List all vehicles platform-wide including inactive listings."""
+    return services.list_available_vehicles(include_inactive=True)
+
+
+@app.patch("/api/v1/admin/vehicles/{vehicle_id}", response_model=Vehicle, tags=["Admin"])
+def admin_update_vehicle_endpoint(
+    vehicle_id: int,
+    payload: VehicleUpdate,
+    admin_user: Dict[str, Any] = Depends(require_admin),
+) -> dict:
+    """Toggle active status or update any vehicle platform-wide."""
+    return services.update_vehicle(vehicle_id, payload, current_user=admin_user)
+
+
+@app.delete("/api/v1/admin/vehicles/{vehicle_id}", tags=["Admin"])
+def admin_delete_vehicle_endpoint(
+    vehicle_id: int,
+    admin_user: Dict[str, Any] = Depends(require_admin),
+) -> dict:
+    """Delete a vehicle platform-wide (still respects Rule 5 active booking protection)."""
+    return services.delete_vehicle(vehicle_id, current_user=admin_user)
+
+
+@app.get("/api/v1/admin/bookings", response_model=List[Booking], tags=["Admin"])
+def admin_bookings_endpoint(
+    status_filter: Optional[str] = Query(default=None, alias="status"),
+    _admin: Dict[str, Any] = Depends(require_admin),
+) -> List[dict]:
+    """List all bookings across all users with optional status filtering."""
+    return services.list_bookings(status_filter=status_filter)
+
+
+@app.patch("/api/v1/admin/bookings/{booking_id}", response_model=Booking, tags=["Admin"])
+def admin_update_booking_endpoint(
+    booking_id: int,
+    payload: BookingStatusUpdate,
+    admin_user: Dict[str, Any] = Depends(require_admin),
+) -> dict:
+    """Update any booking's status as an administrator."""
+    return services.update_booking_status(booking_id, payload, current_user=admin_user)
+
+
+# ---------------------------------------------------------------------------
+# Development / Reset Route
+# ---------------------------------------------------------------------------
 
 
 @app.post("/api/v1/reset", tags=["Development"])
 def reset_demo_data() -> dict:
-    """Reset `data/store.json` back to the clean initial sample dataset for repeatable testing."""
+    """Reset `data/easydrive.db` back to the clean initial seed dataset (including Admin & demo accounts)."""
     state = reset_store()
     return {
         "status": "reset",
+        "users_count": len(state["users"]),
         "vehicles_count": len(state["vehicles"]),
         "bookings_count": len(state["bookings"]),
     }

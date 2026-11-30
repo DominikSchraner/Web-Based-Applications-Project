@@ -2,14 +2,109 @@ openapi: 3.0.3
 info:
   title: EasyDrive — Peer-to-Peer Vehicle Rental API
   description: >-
-    REST API contract for EasyDrive (Web-based Applications HS26 — Milestone 2).
-    Supports public vehicle discovery by city and date range, owner fleet CRUD,
-    and conflict-checked renter booking management.
-  version: 1.0.0
+    Full-stack REST API contract for EasyDrive. Supports email/password authentication with
+    HttpOnly session cookies and Bearer tokens, role-based access control (renter, owner, admin),
+    multi-filter vehicle discovery, owner fleet CRUD, conflict-checked CHF bookings, and a
+    protected Admin Control Center backed by SQLite (`data/easydrive.db`).
+  version: 2.0.0
 servers:
   - url: http://127.0.0.1:8000
-    description: Local FastAPI development server
+    description: Local FastAPI server
 paths:
+  /api/v1/health:
+    get:
+      tags: [Health]
+      summary: Service health check
+      responses:
+        "200":
+          description: Service status and storage info
+
+  /api/v1/auth/register:
+    post:
+      tags: [Auth]
+      summary: Register a new renter or owner account
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RegisterRequest"
+      responses:
+        "201":
+          description: Account created and session established
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthResponse"
+        "409":
+          description: Email already registered
+        "422":
+          description: Validation error
+
+  /api/v1/auth/login:
+    post:
+      tags: [Auth]
+      summary: Authenticate with email and password
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LoginRequest"
+      responses:
+        "200":
+          description: Authenticated session token and user profile
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthResponse"
+        "401":
+          description: Invalid credentials
+        "403":
+          description: Account deactivated
+
+  /api/v1/auth/logout:
+    post:
+      tags: [Auth]
+      summary: Log out current session and clear session cookie
+      responses:
+        "200":
+          description: Logged out
+
+  /api/v1/auth/me:
+    get:
+      tags: [Auth]
+      summary: Get currently authenticated user profile
+      security:
+        - bearerAuth: []
+        - cookieAuth: []
+      responses:
+        "200":
+          description: Current user profile
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/User"
+        "401":
+          description: Not authenticated
+
+  /api/v1/auth/become-host:
+    post:
+      tags: [Auth]
+      summary: Upgrade an authenticated renter account to the owner role
+      security:
+        - bearerAuth: []
+        - cookieAuth: []
+      responses:
+        "200":
+          description: Updated user profile with owner role
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/User"
+        "401":
+          description: Not authenticated
+
   /api/v1/vehicles:
     get:
       tags: [Vehicles]
@@ -44,6 +139,54 @@ paths:
           schema:
             type: boolean
             default: false
+        - name: category
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [compact, sedan, wagon, suv, van, luxury]
+        - name: transmission
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [automatic, manual]
+        - name: fuel_type
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [electric, hybrid, petrol, diesel]
+        - name: min_seats
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 9
+        - name: min_daily_rate
+          in: query
+          required: false
+          schema:
+            type: number
+            format: float
+        - name: max_daily_rate
+          in: query
+          required: false
+          schema:
+            type: number
+            format: float
+        - name: owner_id
+          in: query
+          required: false
+          schema:
+            type: integer
+        - name: q
+          in: query
+          required: false
+          description: Free-text keyword search across make, model, city, plate, specs
+          schema:
+            type: string
       responses:
         "200":
           description: List of matching available vehicles
@@ -57,7 +200,10 @@ paths:
           description: Invalid search date range
     post:
       tags: [Vehicles]
-      summary: Create a new vehicle listing
+      summary: Create a new vehicle listing (owner or admin)
+      security:
+        - bearerAuth: []
+        - cookieAuth: []
       requestBody:
         required: true
         content:
@@ -71,6 +217,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Vehicle"
+        "403":
+          description: Forbidden — requires owner or admin role
         "422":
           description: Validation error (e.g., non-positive daily rate)
 
@@ -96,7 +244,10 @@ paths:
           description: Vehicle not found
     put:
       tags: [Vehicles]
-      summary: Update vehicle rate, location, or active status
+      summary: Update vehicle rate, location, specs, or active status
+      security:
+        - bearerAuth: []
+        - cookieAuth: []
       parameters:
         - name: vehicle_id
           in: path
@@ -117,11 +268,16 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Vehicle"
+        "403":
+          description: Forbidden — not the vehicle owner or admin
         "404":
           description: Vehicle not found
     delete:
       tags: [Vehicles]
-      summary: Remove a vehicle listing (protected against active bookings)
+      summary: Remove a vehicle listing (protected against active bookings — Rule 5)
+      security:
+        - bearerAuth: []
+        - cookieAuth: []
       parameters:
         - name: vehicle_id
           in: path
@@ -132,15 +288,40 @@ paths:
       responses:
         "200":
           description: Vehicle removed
+        "403":
+          description: Forbidden — not the vehicle owner or admin
         "404":
           description: Vehicle not found
         "409":
           description: Conflict — vehicle has PENDING or CONFIRMED bookings
 
+  /api/v1/vehicles/{vehicle_id}/availability:
+    get:
+      tags: [Vehicles]
+      summary: List active (PENDING or CONFIRMED) booked date ranges for a vehicle
+      parameters:
+        - name: vehicle_id
+          in: path
+          required: true
+          schema:
+            type: integer
+            example: 105
+      responses:
+        "200":
+          description: List of reserved date ranges
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/BookedRange"
+        "404":
+          description: Vehicle not found
+
   /api/v1/bookings:
     get:
       tags: [Bookings]
-      summary: List bookings filtered by renter, vehicle, or status
+      summary: List bookings filtered by renter, vehicle, owner, or status
       parameters:
         - name: renter_id
           in: query
@@ -154,6 +335,12 @@ paths:
           schema:
             type: integer
             example: 105
+        - name: owner_id
+          in: query
+          required: false
+          schema:
+            type: integer
+            example: 12
         - name: status
           in: query
           required: false
@@ -171,7 +358,10 @@ paths:
                   $ref: "#/components/schemas/Booking"
     post:
       tags: [Bookings]
-      summary: Create a conflict-checked vehicle booking
+      summary: Create a conflict-checked vehicle booking with server-calculated CHF pricing
+      security:
+        - bearerAuth: []
+        - cookieAuth: []
       requestBody:
         required: true
         content:
@@ -180,13 +370,15 @@ paths:
               $ref: "#/components/schemas/BookingCreate"
       responses:
         "201":
-          description: Booking created with PENDING status and server-calculated price
+          description: Booking created with PENDING status and server-calculated CHF total
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/Booking"
         "400":
           description: Self-booking violation (owner cannot rent own car)
+        "403":
+          description: Account deactivated or renter mismatch
         "404":
           description: Target vehicle not found
         "409":
@@ -216,7 +408,10 @@ paths:
           description: Booking not found
     patch:
       tags: [Bookings]
-      summary: Approve (CONFIRMED) or cancel (CANCELLED) a booking
+      summary: Approve (CONFIRMED), cancel (CANCELLED), or complete (COMPLETED) a booking
+      security:
+        - bearerAuth: []
+        - cookieAuth: []
       parameters:
         - name: booking_id
           in: path
@@ -237,19 +432,354 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Booking"
+        "403":
+          description: Forbidden role or ownership mismatch
         "404":
           description: Booking not found
         "409":
           description: Invalid status transition
 
+  /api/v1/admin/stats:
+    get:
+      tags: [Admin]
+      summary: Retrieve platform-wide KPIs (admin only)
+      security:
+        - bearerAuth: []
+        - cookieAuth: []
+      responses:
+        "200":
+          description: Platform KPIs
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminStats"
+        "401":
+          description: Authentication required
+        "403":
+          description: Forbidden — admin role required
+
+  /api/v1/admin/users:
+    get:
+      tags: [Admin]
+      summary: List all users with vehicle and booking counts (admin only)
+      security:
+        - bearerAuth: []
+        - cookieAuth: []
+      responses:
+        "200":
+          description: All platform users
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/AdminUserView"
+        "401":
+          description: Authentication required
+        "403":
+          description: Forbidden — admin role required
+
+  /api/v1/admin/users/{user_id}:
+    patch:
+      tags: [Admin]
+      summary: Update a user's role or active status (admin only)
+      security:
+        - bearerAuth: []
+        - cookieAuth: []
+      parameters:
+        - name: user_id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AdminUserUpdate"
+      responses:
+        "200":
+          description: Updated user
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/User"
+        "400":
+          description: Cannot demote or deactivate own admin account
+        "403":
+          description: Forbidden — admin role required
+        "404":
+          description: User not found
+
+  /api/v1/admin/vehicles:
+    get:
+      tags: [Admin]
+      summary: List all vehicles platform-wide including inactive listings (admin only)
+      security:
+        - bearerAuth: []
+        - cookieAuth: []
+      responses:
+        "200":
+          description: All platform vehicles
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Vehicle"
+        "403":
+          description: Forbidden — admin role required
+
+  /api/v1/admin/vehicles/{vehicle_id}:
+    patch:
+      tags: [Admin]
+      summary: Update or toggle active status of any vehicle (admin only)
+      security:
+        - bearerAuth: []
+        - cookieAuth: []
+      parameters:
+        - name: vehicle_id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/VehicleUpdate"
+      responses:
+        "200":
+          description: Updated vehicle
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Vehicle"
+        "403":
+          description: Forbidden — admin role required
+    delete:
+      tags: [Admin]
+      summary: Delete a vehicle platform-wide (enforces Rule 5 active booking protection)
+      security:
+        - bearerAuth: []
+        - cookieAuth: []
+      parameters:
+        - name: vehicle_id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Vehicle deleted
+        "403":
+          description: Forbidden — admin role required
+        "409":
+          description: Conflict — vehicle has active bookings
+
+  /api/v1/admin/bookings:
+    get:
+      tags: [Admin]
+      summary: List all bookings across all users (admin only)
+      security:
+        - bearerAuth: []
+        - cookieAuth: []
+      parameters:
+        - name: status
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [PENDING, CONFIRMED, CANCELLED, COMPLETED]
+      responses:
+        "200":
+          description: All matching bookings
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Booking"
+        "403":
+          description: Forbidden — admin role required
+
+  /api/v1/admin/bookings/{booking_id}:
+    patch:
+      tags: [Admin]
+      summary: Update any booking's status as an administrator
+      security:
+        - bearerAuth: []
+        - cookieAuth: []
+      parameters:
+        - name: booking_id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BookingStatusUpdate"
+      responses:
+        "200":
+          description: Updated booking
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Booking"
+        "403":
+          description: Forbidden — admin role required
+        "409":
+          description: Invalid status transition
+
+  /api/v1/reset:
+    post:
+      tags: [Development]
+      summary: Reset SQLite database (`data/easydrive.db`) to clean initial seed data
+      responses:
+        "200":
+          description: Database reset completed
+
 components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+    cookieAuth:
+      type: apiKey
+      in: cookie
+      name: easydrive_session
+
   schemas:
+    User:
+      type: object
+      required: [user_id, name, email, role, is_active]
+      properties:
+        user_id:
+          type: integer
+          example: 42
+        name:
+          type: string
+          example: Anna Keller
+        email:
+          type: string
+          example: anna.keller@example.ch
+        role:
+          type: string
+          enum: [renter, owner, admin]
+          example: renter
+        is_active:
+          type: boolean
+          example: true
+        created_at:
+          type: string
+          format: date-time
+          nullable: true
+
+    AdminUserView:
+      allOf:
+        - $ref: "#/components/schemas/User"
+        - type: object
+          properties:
+            vehicles_count:
+              type: integer
+            bookings_count:
+              type: integer
+
+    RegisterRequest:
+      type: object
+      required: [name, email, password]
+      properties:
+        name:
+          type: string
+          example: Sophie Brunner
+        email:
+          type: string
+          example: sophie.brunner@example.ch
+        password:
+          type: string
+          minLength: 6
+          example: securepass123
+        role:
+          type: string
+          enum: [renter, owner]
+          default: renter
+
+    LoginRequest:
+      type: object
+      required: [email, password]
+      properties:
+        email:
+          type: string
+          example: anna.keller@example.ch
+        password:
+          type: string
+          example: renter123
+
+    AuthResponse:
+      type: object
+      required: [access_token, token_type, user]
+      properties:
+        access_token:
+          type: string
+        token_type:
+          type: string
+          example: bearer
+        user:
+          $ref: "#/components/schemas/User"
+
+    AdminUserUpdate:
+      type: object
+      properties:
+        role:
+          type: string
+          enum: [renter, owner, admin]
+        is_active:
+          type: boolean
+        name:
+          type: string
+
+    AdminStats:
+      type: object
+      properties:
+        total_users:
+          type: integer
+        active_users:
+          type: integer
+        users_by_role:
+          type: object
+          additionalProperties:
+            type: integer
+        total_vehicles:
+          type: integer
+        active_vehicles:
+          type: integer
+        inactive_vehicles:
+          type: integer
+        total_bookings:
+          type: integer
+        bookings_by_status:
+          type: object
+          additionalProperties:
+            type: integer
+        confirmed_revenue_chf:
+          type: number
+          format: float
+        total_volume_chf:
+          type: number
+          format: float
+
     VehicleCreate:
       type: object
-      required: [owner_id, make, model, year, license_plate, location, daily_rate_chf]
+      required: [make, model, year, license_plate, location, daily_rate_chf]
       properties:
         owner_id:
           type: integer
+          nullable: true
           example: 12
         make:
           type: string
@@ -266,6 +796,10 @@ components:
         location:
           type: string
           example: Basel
+        category:
+          type: string
+          enum: [compact, sedan, wagon, suv, van, luxury]
+          default: sedan
         transmission:
           type: string
           enum: [automatic, manual]
@@ -284,13 +818,35 @@ components:
         is_active:
           type: boolean
           default: true
+        description:
+          type: string
+          nullable: true
 
     VehicleUpdate:
       type: object
       properties:
+        make:
+          type: string
+        model:
+          type: string
+        year:
+          type: integer
+        license_plate:
+          type: string
         location:
           type: string
           example: Basel
+        category:
+          type: string
+          enum: [compact, sedan, wagon, suv, van, luxury]
+        transmission:
+          type: string
+          enum: [automatic, manual]
+        fuel_type:
+          type: string
+          enum: [electric, hybrid, petrol, diesel]
+        seats:
+          type: integer
         daily_rate_chf:
           type: number
           format: float
@@ -298,26 +854,52 @@ components:
         is_active:
           type: boolean
           example: true
+        description:
+          type: string
+          nullable: true
 
     Vehicle:
       allOf:
         - $ref: "#/components/schemas/VehicleCreate"
         - type: object
-          required: [vehicle_id]
+          required: [vehicle_id, owner_id]
           properties:
             vehicle_id:
               type: integer
               example: 105
+            owner_name:
+              type: string
+              nullable: true
+            active_bookings_count:
+              type: integer
+              nullable: true
+
+    BookedRange:
+      type: object
+      required: [booking_id, start_date, end_date, status]
+      properties:
+        booking_id:
+          type: integer
+        start_date:
+          type: string
+          format: date
+        end_date:
+          type: string
+          format: date
+        status:
+          type: string
+          enum: [PENDING, CONFIRMED, CANCELLED, COMPLETED]
 
     BookingCreate:
       type: object
-      required: [vehicle_id, renter_id, start_date, end_date]
+      required: [vehicle_id, start_date, end_date]
       properties:
         vehicle_id:
           type: integer
           example: 105
         renter_id:
           type: integer
+          nullable: true
           example: 42
         start_date:
           type: string
@@ -390,3 +972,21 @@ components:
           type: string
           format: date-time
           example: "2026-11-16T10:30:00Z"
+        vehicle_name:
+          type: string
+          nullable: true
+        vehicle_location:
+          type: string
+          nullable: true
+        owner_id:
+          type: integer
+          nullable: true
+        owner_name:
+          type: string
+          nullable: true
+        renter_name:
+          type: string
+          nullable: true
+        renter_email:
+          type: string
+          nullable: true

@@ -1,26 +1,37 @@
 [
   {
+    "user_id": 1,
+    "name": "Admin User",
+    "email": "admin@easydrive.ch",
+    "role": "admin",
+    "is_active": true
+  },
+  {
     "user_id": 12,
     "name": "Lukas Meier",
     "email": "lukas.meier@example.ch",
-    "role": "owner"
+    "role": "owner",
+    "is_active": true
   },
   {
     "user_id": 15,
     "name": "Elena Rossi",
     "email": "elena.rossi@example.ch",
-    "role": "owner"
+    "role": "owner",
+    "is_active": true
   },
   {
     "user_id": 42,
     "name": "Anna Keller",
     "email": "anna.keller@example.ch",
-    "role": "renter"
+    "role": "renter",
+    "is_active": true
   },
   {
     "user_id": 48,
     "name": "Marc Weber",
     "email": "marc.weber@example.ch",
-    "role": "renter"
+    "role": "renter",
+    "is_active": true
   }
 ]

@@ -1,0 +1,756 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>EasyDrive — Peer-to-Peer Car Sharing in Switzerland</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <!-- Sticky Top Navigation -->
+  <header class="navbar">
+    <div class="navbar-inner container">
+      <a href="#explore" class="brand" id="brand-home" aria-label="EasyDrive Home">
+        <svg class="brand-icon" viewBox="0 0 36 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+          <path d="M5 14L8.2 6.8C8.9 5.3 10.4 4.3 12 4.3H24C25.6 4.3 27.1 5.3 27.8 6.8L31 14H5Z" fill="#0d47a1"/>
+          <rect x="2.5" y="13" width="31" height="6.5" rx="3" fill="#0d47a1"/>
+          <circle cx="9.5" cy="19.5" r="3" fill="#0f172a" stroke="#ffffff" stroke-width="1.6"/>
+          <circle cx="26.5" cy="19.5" r="3" fill="#0f172a" stroke="#ffffff" stroke-width="1.6"/>
+          <path d="M10.5 11.5L12.4 7.5H23.6L25.5 11.5H10.5Z" fill="#dbeafe"/>
+        </svg>
+        <span class="brand-text">EasyDrive</span>
+      </a>
+
+      <nav class="nav-tabs" aria-label="Primary navigation">
+        <button class="nav-tab active" data-view="explore" id="nav-explore">Explore</button>
+        <button class="nav-tab" data-view="bookings" id="nav-bookings">
+          My Bookings
+          <span class="nav-badge hidden" id="nav-bookings-badge">0</span>
+        </button>
+        <button class="nav-tab" data-view="host" id="nav-host">Host Dashboard</button>
+        <button class="nav-tab nav-tab-admin hidden" data-view="admin" id="nav-admin">
+          <span class="admin-dot"></span> Admin
+        </button>
+      </nav>
+
+      <div class="nav-actions">
+        <div class="demo-switcher" title="Quick demo account switcher for testing roles">
+          <label for="demo-account-select" class="sr-only">Quick demo switcher</label>
+          <select id="demo-account-select" aria-label="Quick Demo Role Switcher">
+            <option value="">Demo Switch...</option>
+            <option value="guest">Visitor (Logged Out)</option>
+            <option value="anna.keller@example.ch">Anna Keller (Renter)</option>
+            <option value="marc.weber@example.ch">Marc Weber (Renter)</option>
+            <option value="lukas.meier@example.ch">Lukas Meier (Owner)</option>
+            <option value="elena.rossi@example.ch">Elena Rossi (Owner)</option>
+            <option value="admin@easydrive.ch">Admin User (Admin)</option>
+          </select>
+        </div>
+
+        <div id="auth-logged-out" class="auth-buttons">
+          <button class="btn btn-ghost" id="btn-open-login">Log in</button>
+          <button class="btn btn-primary" id="btn-open-register">Sign up</button>
+        </div>
+
+        <div id="auth-logged-in" class="user-menu hidden">
+          <div class="user-chip">
+            <span class="user-avatar" id="user-avatar">AK</span>
+            <div class="user-meta">
+              <span class="user-name" id="user-name">Anna Keller</span>
+              <span class="role-pill" id="user-role-pill">RENTER</span>
+            </div>
+          </div>
+          <button class="btn btn-outline btn-sm" id="btn-logout">Log out</button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Toast Notifications -->
+  <div id="toast-container" class="toast-container" aria-live="polite"></div>
+
+  <!-- Main Views Container -->
+  <main class="main-content">
+    <!-- ==================== EXPLORE VIEW ==================== -->
+    <section id="view-explore" class="view active">
+      <!-- Hero matching 01-home-search.jpg -->
+      <div class="hero-section container">
+        <div class="hero-layout">
+          <div class="hero-search-card">
+            <h1>Find the Perfect Car to Rent on EasyDrive</h1>
+            <p class="hero-subtitle">Discover local peer-to-peer vehicles across Switzerland for your next journey.</p>
+            <form id="hero-search-form" class="hero-form">
+              <div class="field-group">
+                <label for="hero-location">Location</label>
+                <input
+                  type="text"
+                  id="hero-location"
+                  list="swiss-cities"
+                  placeholder="Basel, Zurich, Bern, Lucerne, Geneva..."
+                  autocomplete="off"
+                />
+                <datalist id="swiss-cities">
+                  <option value="Basel"></option>
+                  <option value="Zurich"></option>
+                  <option value="Bern"></option>
+                  <option value="Lucerne"></option>
+                  <option value="Geneva"></option>
+                </datalist>
+              </div>
+              <div class="field-row-2">
+                <div class="field-group">
+                  <label for="hero-start-date">Pick-up Date</label>
+                  <input type="date" id="hero-start-date" />
+                </div>
+                <div class="field-group">
+                  <label for="hero-end-date">Return Date</label>
+                  <input type="date" id="hero-end-date" />
+                </div>
+              </div>
+              <div class="field-group">
+                <label for="hero-category">Car Type</label>
+                <select id="hero-category">
+                  <option value="">Any</option>
+                  <option value="compact">Compact</option>
+                  <option value="sedan">Sedan</option>
+                  <option value="wagon">Wagon / Combi</option>
+                  <option value="suv">SUV</option>
+                  <option value="van">Van (7+ seats)</option>
+                  <option value="luxury">Luxury</option>
+                </select>
+              </div>
+              <button type="submit" class="btn btn-primary btn-block btn-lg">Search Available Cars</button>
+            </form>
+          </div>
+
+          <div class="hero-visual" aria-hidden="true">
+            <svg viewBox="0 0 800 460" fill="none" xmlns="http://www.w3.org/2000/svg" class="hero-svg">
+              <defs>
+                <linearGradient id="skyGrad" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stop-color="#1e3a5f"/>
+                  <stop offset="48%" stop-color="#5b8db8"/>
+                  <stop offset="100%" stop-color="#dbeafe"/>
+                </linearGradient>
+                <linearGradient id="lakeGrad" x1="0" y1="0" x2="1" y2="0">
+                  <stop offset="0%" stop-color="#60a5fa"/>
+                  <stop offset="50%" stop-color="#93c5fd"/>
+                  <stop offset="100%" stop-color="#3b82f6"/>
+                </linearGradient>
+                <linearGradient id="roadGrad" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stop-color="#334155"/>
+                  <stop offset="100%" stop-color="#1e293b"/>
+                </linearGradient>
+                <linearGradient id="carBody" x1="0" y1="0" x2="1" y2="1">
+                  <stop offset="0%" stop-color="#e2e8f0"/>
+                  <stop offset="50%" stop-color="#94a3b8"/>
+                  <stop offset="100%" stop-color="#475569"/>
+                </linearGradient>
+              </defs>
+              <rect width="800" height="460" fill="url(#skyGrad)"/>
+              <!-- Distant Swiss Alps -->
+              <path d="M0 240 L120 110 L230 195 L380 75 L520 175 L660 95 L800 185 L800 265 L0 265 Z" fill="#47668a" opacity="0.85"/>
+              <path d="M380 75 L340 120 L375 110 L405 130 L422 105 Z" fill="#f8fafc" opacity="0.7"/>
+              <path d="M660 95 L628 135 L660 125 L692 140 Z" fill="#f8fafc" opacity="0.65"/>
+              <path d="M0 260 L150 180 L310 235 L470 165 L650 220 L800 175 L800 285 L0 285 Z" fill="#335474"/>
+              <!-- Alpine Lake -->
+              <rect x="0" y="255" width="800" height="80" fill="url(#lakeGrad)" opacity="0.75"/>
+              <!-- Lakeside Shoreline & Greenery -->
+              <path d="M460 285 Q620 225 800 245 L800 325 L430 325 Z" fill="#2d4c3b"/>
+              <path d="M0 325 L800 295 L800 460 L0 460 Z" fill="url(#roadGrad)"/>
+              <!-- Guardrail -->
+              <line x1="0" y1="322" x2="800" y2="292" stroke="#cbd5e1" stroke-width="5"/>
+              <line x1="0" y1="329" x2="800" y2="299" stroke="#94a3b8" stroke-width="2"/>
+              <!-- Road Lane Marking -->
+              <line x1="600" y1="380" x2="730" y2="460" stroke="#f8fafc" stroke-width="6" stroke-linecap="round"/>
+              <!-- Car Shadow -->
+              <ellipse cx="470" cy="378" rx="200" ry="26" fill="#0f172a" opacity="0.55"/>
+              <!-- Sleek Modern Electric Car -->
+              <path d="M295 322 C305 278 355 215 445 206 C535 198 615 218 655 268 L675 318 C680 335 674 358 654 362 L305 362 C286 360 284 340 295 322 Z" fill="url(#carBody)" stroke="#f8fafc" stroke-width="2"/>
+              <!-- Windshield & Side Windows -->
+              <path d="M358 272 C384 232 435 218 505 218 C550 218 595 232 622 268 L530 278 L358 272 Z" fill="#0f172a" opacity="0.86"/>
+              <path d="M372 266 C394 238 438 225 495 225 L480 270 Z" fill="#38bdf8" opacity="0.22"/>
+              <!-- Headlights -->
+              <path d="M312 315 L368 308 L360 322 L308 326 Z" fill="#f8fafc"/>
+              <path d="M510 310 L578 302 L584 318 L516 324 Z" fill="#f8fafc"/>
+              <!-- Grille Accent -->
+              <path d="M385 328 L495 325 L485 344 L395 346 Z" fill="#1e293b"/>
+              <!-- Front & Rear Wheels -->
+              <ellipse cx="628" cy="340" rx="22" ry="38" fill="#0f172a" stroke="#cbd5e1" stroke-width="3"/>
+              <ellipse cx="628" cy="340" rx="11" ry="20" fill="#64748b"/>
+              <ellipse cx="536" cy="355" rx="26" ry="38" fill="#0f172a" stroke="#cbd5e1" stroke-width="3"/>
+              <ellipse cx="536" cy="355" rx="13" ry="20" fill="#64748b"/>
+            </svg>
+            <div class="hero-caption-pill">Swiss P2P Car Sharing · Instant CHF Quotes</div>
+          </div>
+        </div>
+
+        <!-- 3 Value Pillars matching 01-home-search.jpg -->
+        <div class="pillars-grid">
+          <div class="pillar-item">
+            <div class="pillar-icon">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+                <path d="m9 12 2 2 4-4"/>
+              </svg>
+            </div>
+            <h3>Enjoy Flexibility</h3>
+            <p>Book with transparent cancellation policies and automatic double-booking protection.</p>
+          </div>
+          <div class="pillar-item">
+            <div class="pillar-icon">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M5 17H3a2 2 0 0 1-2-2v-4l3-6h12l3 6v4a2 2 0 0 1-2 2h-2"/>
+                <circle cx="7" cy="17" r="2"/>
+                <circle cx="17" cy="17" r="2"/>
+              </svg>
+            </div>
+            <h3>Trusted Local Hosts</h3>
+            <p>Connect with private and business hosts across Basel, Zurich, Bern, Lucerne, and Geneva.</p>
+          </div>
+          <div class="pillar-item">
+            <div class="pillar-icon">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <line x1="4" y1="21" x2="4" y2="14"/>
+                <line x1="4" y1="10" x2="4" y2="3"/>
+                <line x1="12" y1="21" x2="12" y2="12"/>
+                <line x1="12" y1="8" x2="12" y2="3"/>
+                <line x1="20" y1="21" x2="20" y2="16"/>
+                <line x1="20" y1="12" x2="20" y2="3"/>
+                <line x1="1" y1="14" x2="7" y2="14"/>
+                <line x1="9" y1="8" x2="15" y2="8"/>
+                <line x1="17" y1="16" x2="23" y2="16"/>
+              </svg>
+            </div>
+            <h3>Smart Filters &amp; CHF Pricing</h3>
+            <p>Filter by dates, fuel type, transmission, seats, and daily rate with server-verified CHF totals.</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Vehicle Overview & Filter Bar matching 02-vehicle-overview.jpg -->
+      <div class="catalog-section container" id="vehicle-results-section">
+        <div class="section-header">
+          <div>
+            <h2>Available Vehicles</h2>
+            <p class="section-sub" id="results-summary">Showing all active listings across Switzerland</p>
+          </div>
+          <div class="active-dates-badge hidden" id="active-dates-badge"></div>
+        </div>
+
+        <div class="filter-bar">
+          <div class="filter-item filter-search">
+            <label for="filter-q">Keyword</label>
+            <input type="text" id="filter-q" placeholder="Search make, model, plate..." />
+          </div>
+          <div class="filter-item">
+            <label for="filter-location">City</label>
+            <select id="filter-location">
+              <option value="">All cities</option>
+              <option value="Basel">Basel</option>
+              <option value="Zurich">Zurich</option>
+              <option value="Bern">Bern</option>
+              <option value="Lucerne">Lucerne</option>
+              <option value="Geneva">Geneva</option>
+            </select>
+          </div>
+          <div class="filter-item">
+            <label for="filter-category">Category</label>
+            <select id="filter-category">
+              <option value="">All types</option>
+              <option value="compact">Compact</option>
+              <option value="sedan">Sedan</option>
+              <option value="wagon">Wagon</option>
+              <option value="suv">SUV</option>
+              <option value="van">Van</option>
+              <option value="luxury">Luxury</option>
+            </select>
+          </div>
+          <div class="filter-item">
+            <label for="filter-fuel">Fuel</label>
+            <select id="filter-fuel">
+              <option value="">All fuels</option>
+              <option value="electric">Electric</option>
+              <option value="hybrid">Hybrid</option>
+              <option value="petrol">Petrol</option>
+              <option value="diesel">Diesel</option>
+            </select>
+          </div>
+          <div class="filter-item">
+            <label for="filter-transmission">Transmission</label>
+            <select id="filter-transmission">
+              <option value="">Any</option>
+              <option value="automatic">Automatic</option>
+              <option value="manual">Manual</option>
+            </select>
+          </div>
+          <div class="filter-item">
+            <label for="filter-seats">Seats</label>
+            <select id="filter-seats">
+              <option value="">Any</option>
+              <option value="4">4+ seats</option>
+              <option value="5">5+ seats</option>
+              <option value="7">7+ seats</option>
+            </select>
+          </div>
+          <div class="filter-item">
+            <label for="filter-max-rate">Max CHF/day</label>
+            <input type="number" id="filter-max-rate" min="10" step="5" placeholder="e.g. 100" />
+          </div>
+          <div class="filter-actions">
+            <button type="button" class="btn btn-outline btn-sm" id="btn-reset-filters">Reset</button>
+          </div>
+        </div>
+
+        <div id="vehicles-grid" class="vehicles-grid"></div>
+      </div>
+    </section>
+
+    <!-- ==================== MY BOOKINGS VIEW (RENTER) ==================== -->
+    <section id="view-bookings" class="view container">
+      <div class="view-header">
+        <div>
+          <h1>My Bookings</h1>
+          <p class="section-sub">Track your upcoming trips, server-verified CHF totals, and reservation status.</p>
+        </div>
+        <button class="btn btn-primary" id="btn-bookings-explore">+ Find a Car</button>
+      </div>
+
+      <div id="bookings-auth-guard" class="empty-state hidden">
+        <h3>Sign in to view your bookings</h3>
+        <p>Log in as a renter, owner, or demo user to manage your reservations.</p>
+        <button class="btn btn-primary" id="btn-bookings-login">Log in</button>
+      </div>
+
+      <div id="bookings-content" class="hidden">
+        <div class="kpi-grid kpi-grid-4" id="renter-kpis"></div>
+
+        <div class="pill-filter-row" id="renter-status-filters">
+          <button class="filter-pill active" data-status="">All</button>
+          <button class="filter-pill" data-status="PENDING">Pending</button>
+          <button class="filter-pill" data-status="CONFIRMED">Confirmed</button>
+          <button class="filter-pill" data-status="COMPLETED">Completed</button>
+          <button class="filter-pill" data-status="CANCELLED">Cancelled</button>
+        </div>
+
+        <div id="renter-bookings-list" class="bookings-list"></div>
+      </div>
+    </section>
+
+    <!-- ==================== HOST DASHBOARD VIEW (OWNER) ==================== -->
+    <section id="view-host" class="view container">
+      <div class="view-header">
+        <div>
+          <h1>Host Dashboard</h1>
+          <p class="section-sub">Manage your vehicle fleet, daily CHF rates, and incoming renter requests.</p>
+        </div>
+        <button class="btn btn-primary hidden" id="btn-add-vehicle">+ List New Vehicle</button>
+      </div>
+
+      <div id="host-auth-guard" class="empty-state hidden">
+        <h3>Become an EasyDrive Host</h3>
+        <p id="host-guard-message">Sign in with an Owner account or upgrade your account to start listing vehicles.</p>
+        <div class="empty-state-actions">
+          <button class="btn btn-primary" id="btn-host-login">Log in / Register as Host</button>
+          <button class="btn btn-primary hidden" id="btn-become-host-upgrade">Upgrade My Account to Host</button>
+        </div>
+      </div>
+
+      <div id="host-content" class="hidden">
+        <div class="kpi-grid kpi-grid-4" id="host-kpis"></div>
+
+        <div class="panel-card">
+          <div class="panel-header">
+            <h2>My Listed Fleet</h2>
+            <span class="muted-note">Rule 5: Vehicles with active PENDING or CONFIRMED bookings must be deactivated instead of deleted.</span>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>ID</th>
+                  <th>Vehicle</th>
+                  <th>City &amp; Plate</th>
+                  <th>Specs</th>
+                  <th>Rate / Day</th>
+                  <th>Status</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody id="host-fleet-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="panel-card">
+          <div class="panel-header">
+            <h2>Incoming Booking Requests</h2>
+            <span class="muted-note">Approve pending requests, mark completed trips, or cancel reservations.</span>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Booking</th>
+                  <th>Vehicle</th>
+                  <th>Renter</th>
+                  <th>Dates</th>
+                  <th>Total</th>
+                  <th>Status</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody id="host-bookings-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== ADMIN DASHBOARD VIEW ==================== -->
+    <section id="view-admin" class="view container">
+      <div class="view-header">
+        <div>
+          <span class="admin-eyebrow">Protected Platform Control</span>
+          <h1>Admin Dashboard</h1>
+          <p class="section-sub">Platform KPIs, user role governance, fleet moderation, and booking oversight.</p>
+        </div>
+        <div class="header-action-group">
+          <button class="btn btn-outline" id="btn-admin-refresh">Refresh Data</button>
+          <button class="btn btn-danger-outline" id="btn-admin-reset">Reset Demo DB</button>
+        </div>
+      </div>
+
+      <div id="admin-forbidden" class="empty-state hidden">
+        <h3>403 Forbidden — Administrator Access Required</h3>
+        <p>This section is strictly restricted to accounts with the <strong>admin</strong> role.</p>
+        <button class="btn btn-primary" id="btn-admin-login-prompt">Log in as Admin</button>
+      </div>
+
+      <div id="admin-content" class="hidden">
+        <div class="kpi-grid kpi-grid-4" id="admin-kpis"></div>
+
+        <div class="subtab-bar">
+          <button class="subtab active" data-admin-tab="users">Users Management</button>
+          <button class="subtab" data-admin-tab="vehicles">All Vehicles</button>
+          <button class="subtab" data-admin-tab="bookings">All Bookings</button>
+        </div>
+
+        <!-- Admin Users Panel -->
+        <div class="panel-card admin-panel active" id="admin-panel-users">
+          <div class="panel-header">
+            <h2>Platform Users</h2>
+            <span class="muted-note">Assign roles (renter, owner, admin) or activate/deactivate accounts.</span>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>ID</th>
+                  <th>Name &amp; Email</th>
+                  <th>Role</th>
+                  <th>Activity</th>
+                  <th>Status</th>
+                  <th>Action</th>
+                </tr>
+              </thead>
+              <tbody id="admin-users-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Admin Vehicles Panel -->
+        <div class="panel-card admin-panel hidden" id="admin-panel-vehicles">
+          <div class="panel-header">
+            <h2>Platform Fleet</h2>
+            <span class="muted-note">Toggle visibility or delete listings (protected against active bookings).</span>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>ID</th>
+                  <th>Vehicle</th>
+                  <th>Owner</th>
+                  <th>Location</th>
+                  <th>Daily Rate</th>
+                  <th>Active Bookings</th>
+                  <th>Status</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody id="admin-vehicles-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Admin Bookings Panel -->
+        <div class="panel-card admin-panel hidden" id="admin-panel-bookings">
+          <div class="panel-header">
+            <h2>All Platform Bookings</h2>
+            <div class="inline-filter">
+              <label for="admin-booking-status-filter">Status:</label>
+              <select id="admin-booking-status-filter">
+                <option value="">All</option>
+                <option value="PENDING">PENDING</option>
+                <option value="CONFIRMED">CONFIRMED</option>
+                <option value="COMPLETED">COMPLETED</option>
+                <option value="CANCELLED">CANCELLED</option>
+              </select>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Booking</th>
+                  <th>Vehicle</th>
+                  <th>Renter</th>
+                  <th>Host</th>
+                  <th>Dates &amp; Days</th>
+                  <th>Total</th>
+                  <th>Status</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody id="admin-bookings-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="container footer-inner">
+      <span>&copy; 2026 EasyDrive Switzerland — Peer-to-Peer &amp; Local Car Sharing</span>
+      <div class="footer-links">
+        <a href="/docs" target="_blank" rel="noopener">Swagger API Docs</a>
+        <a href="/api/v1/health" target="_blank" rel="noopener">API Health</a>
+      </div>
+    </div>
+  </footer>
+
+  <!-- ==================== VEHICLE DETAIL & BOOKING <dialog> ==================== -->
+  <dialog id="booking-dialog" class="modal modal-lg">
+    <div class="modal-header">
+      <div>
+        <h2 id="bd-title">Vehicle Details</h2>
+        <p id="bd-subtitle" class="modal-subtitle"></p>
+      </div>
+      <button type="button" class="icon-close" data-close-dialog="booking-dialog" aria-label="Close">&times;</button>
+    </div>
+    <div class="modal-body booking-modal-grid">
+      <div class="booking-vehicle-info">
+        <div id="bd-illustration" class="modal-vehicle-banner"></div>
+        <p id="bd-description" class="vehicle-description"></p>
+        <div id="bd-specs" class="specs-grid"></div>
+        <div class="availability-box">
+          <h4>Reserved / Unavailable Dates</h4>
+          <div id="bd-booked-ranges" class="booked-ranges-list"></div>
+        </div>
+      </div>
+
+      <div class="booking-form-panel">
+        <h3>Request Booking</h3>
+        <div id="bd-feedback" class="alert hidden"></div>
+        <form id="booking-form" class="stacked-form">
+          <input type="hidden" id="bd-vehicle-id" />
+          <div class="field-row-2">
+            <div class="field-group">
+              <label for="bd-start-date">Pick-up Date</label>
+              <input type="date" id="bd-start-date" required />
+            </div>
+            <div class="field-group">
+              <label for="bd-end-date">Return Date</label>
+              <input type="date" id="bd-end-date" required />
+            </div>
+          </div>
+          <div class="field-group">
+            <label for="bd-notes">Trip Notes (optional)</label>
+            <textarea id="bd-notes" rows="3" maxlength="500" placeholder="e.g., Weekend trip to the Alps, pick-up at 09:00."></textarea>
+          </div>
+
+          <div class="price-breakdown" id="bd-price-box">
+            <div class="price-row">
+              <span id="bd-price-formula">Select valid dates to calculate total</span>
+              <strong id="bd-price-subtotal">—</strong>
+            </div>
+            <div class="price-row price-total">
+              <span>Estimated Total (server-verified)</span>
+              <strong id="bd-price-total">CHF 0.00</strong>
+            </div>
+          </div>
+
+          <div id="bd-overlap-warning" class="alert alert-warning hidden"></div>
+
+          <button type="submit" class="btn btn-primary btn-block btn-lg" id="bd-submit-btn">
+            Submit Booking Request
+          </button>
+        </form>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- ==================== LOGIN / REGISTER <dialog> ==================== -->
+  <dialog id="auth-dialog" class="modal modal-sm">
+    <div class="modal-header">
+      <h2 id="auth-dialog-title">Welcome to EasyDrive</h2>
+      <button type="button" class="icon-close" data-close-dialog="auth-dialog" aria-label="Close">&times;</button>
+    </div>
+    <div class="modal-body">
+      <div class="auth-tabs">
+        <button type="button" class="auth-tab active" data-auth-tab="login">Log in</button>
+        <button type="button" class="auth-tab" data-auth-tab="register">Create Account</button>
+      </div>
+
+      <div id="auth-feedback" class="alert hidden"></div>
+
+      <!-- Login Form -->
+      <form id="login-form" class="stacked-form">
+        <div class="field-group">
+          <label for="login-email">Email</label>
+          <input type="email" id="login-email" required placeholder="anna.keller@example.ch" />
+        </div>
+        <div class="field-group">
+          <label for="login-password">Password</label>
+          <input type="password" id="login-password" required placeholder="Enter your password" />
+        </div>
+        <button type="submit" class="btn btn-primary btn-block btn-lg">Log in</button>
+
+        <div class="demo-credentials-box">
+          <p class="demo-box-title">Quick Demo Sign-In</p>
+          <div class="demo-chip-grid">
+            <button type="button" class="demo-chip" data-demo-email="anna.keller@example.ch">
+              <strong>Anna Keller</strong><span>Renter · renter123</span>
+            </button>
+            <button type="button" class="demo-chip" data-demo-email="lukas.meier@example.ch">
+              <strong>Lukas Meier</strong><span>Owner · owner123</span>
+            </button>
+            <button type="button" class="demo-chip" data-demo-email="elena.rossi@example.ch">
+              <strong>Elena Rossi</strong><span>Owner · owner123</span>
+            </button>
+            <button type="button" class="demo-chip demo-chip-admin" data-demo-email="admin@easydrive.ch">
+              <strong>Admin User</strong><span>Admin · admin123</span>
+            </button>
+          </div>
+        </div>
+      </form>
+
+      <!-- Register Form -->
+      <form id="register-form" class="stacked-form hidden">
+        <div class="field-group">
+          <label for="reg-name">Full Name</label>
+          <input type="text" id="reg-name" required minlength="2" placeholder="Sophie Brunner" />
+        </div>
+        <div class="field-group">
+          <label for="reg-email">Email Address</label>
+          <input type="email" id="reg-email" required placeholder="sophie.brunner@example.ch" />
+        </div>
+        <div class="field-group">
+          <label for="reg-password">Password (min. 6 characters)</label>
+          <input type="password" id="reg-password" required minlength="6" placeholder="Create a secure password" />
+        </div>
+        <div class="field-group">
+          <label for="reg-role">Account Role</label>
+          <select id="reg-role">
+            <option value="renter">Renter — Search and book cars</option>
+            <option value="owner">Host / Owner — List vehicles and also rent cars</option>
+          </select>
+        </div>
+        <button type="submit" class="btn btn-primary btn-block btn-lg">Create Account</button>
+      </form>
+    </div>
+  </dialog>
+
+  <!-- ==================== ADD / EDIT VEHICLE <dialog> ==================== -->
+  <dialog id="vehicle-dialog" class="modal modal-md">
+    <div class="modal-header">
+      <h2 id="vd-title">List a New Vehicle</h2>
+      <button type="button" class="icon-close" data-close-dialog="vehicle-dialog" aria-label="Close">&times;</button>
+    </div>
+    <div class="modal-body">
+      <div id="vd-feedback" class="alert hidden"></div>
+      <form id="vehicle-form" class="stacked-form">
+        <input type="hidden" id="vd-vehicle-id" />
+        <div class="field-row-2">
+          <div class="field-group">
+            <label for="vd-make">Make *</label>
+            <input type="text" id="vd-make" required placeholder="e.g., VW, Tesla, BMW" />
+          </div>
+          <div class="field-group">
+            <label for="vd-model">Model *</label>
+            <input type="text" id="vd-model" required placeholder="e.g., ID.4 Pro" />
+          </div>
+        </div>
+        <div class="field-row-3">
+          <div class="field-group">
+            <label for="vd-year">Year *</label>
+            <input type="number" id="vd-year" required min="1990" max="2030" value="2024" />
+          </div>
+          <div class="field-group">
+            <label for="vd-plate">License Plate *</label>
+            <input type="text" id="vd-plate" required minlength="3" placeholder="BS-12345" />
+          </div>
+          <div class="field-group">
+            <label for="vd-location">City *</label>
+            <input type="text" id="vd-location" list="swiss-cities" required minlength="2" placeholder="Basel" />
+          </div>
+        </div>
+        <div class="field-row-3">
+          <div class="field-group">
+            <label for="vd-category">Category</label>
+            <select id="vd-category">
+              <option value="compact">Compact</option>
+              <option value="sedan" selected>Sedan</option>
+              <option value="wagon">Wagon</option>
+              <option value="suv">SUV</option>
+              <option value="van">Van</option>
+              <option value="luxury">Luxury</option>
+            </select>
+          </div>
+          <div class="field-group">
+            <label for="vd-transmission">Transmission</label>
+            <select id="vd-transmission">
+              <option value="automatic">Automatic</option>
+              <option value="manual">Manual</option>
+            </select>
+          </div>
+          <div class="field-group">
+            <label for="vd-fuel">Fuel Type</label>
+            <select id="vd-fuel">
+              <option value="electric">Electric</option>
+              <option value="hybrid">Hybrid</option>
+              <option value="petrol">Petrol</option>
+              <option value="diesel">Diesel</option>
+            </select>
+          </div>
+        </div>
+        <div class="field-row-2">
+          <div class="field-group">
+            <label for="vd-seats">Seats (1–9) *</label>
+            <input type="number" id="vd-seats" required min="1" max="9" value="5" />
+          </div>
+          <div class="field-group">
+            <label for="vd-rate">Daily Rate (CHF) *</label>
+            <input type="number" id="vd-rate" required min="1" step="0.5" placeholder="75.00" />
+          </div>
+        </div>
+        <div class="field-group">
+          <label for="vd-description">Description</label>
+          <textarea id="vd-description" rows="2" maxlength="600" placeholder="Highlight range, pickup spot, winter tires, luggage space..."></textarea>
+        </div>
+        <label class="checkbox-label">
+          <input type="checkbox" id="vd-active" checked />
+          <span>Listing is active and available for search &amp; booking</span>
+        </label>
+        <div class="modal-footer-actions">
+          <button type="button" class="btn btn-outline" data-close-dialog="vehicle-dialog">Cancel</button>
+          <button type="submit" class="btn btn-primary" id="vd-submit-btn">Save Vehicle</button>
+        </div>
+      </form>
+    </div>
+  </dialog>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
