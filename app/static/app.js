@@ -115,17 +115,22 @@ async function apiFetch(url, options = {}) {
 }
 
 function vehicleIllustration(category, fuelType) {
+  const cat = (category || "compact").toLowerCase();
   const palettes = {
     compact: { bg: "linear-gradient(135deg, #dbeafe 0%, #bfdbfe 100%)", body: "#1d4ed8", accent: "#60a5fa" },
+    electric: { bg: "linear-gradient(135deg, #dbeafe 0%, #93c5fd 100%)", body: "#0d47a1", accent: "#38bdf8" },
     sedan: { bg: "linear-gradient(135deg, #e0e7ff 0%, #c7d2fe 100%)", body: "#0f172a", accent: "#6366f1" },
     wagon: { bg: "linear-gradient(135deg, #dcfce7 0%, #bbf7d0 100%)", body: "#065f46", accent: "#34d399" },
+    combi: { bg: "linear-gradient(135deg, #dcfce7 0%, #bbf7d0 100%)", body: "#065f46", accent: "#34d399" },
     suv: { bg: "linear-gradient(135deg, #fef3c7 0%, #fde68a 100%)", body: "#92400e", accent: "#f59e0b" },
     van: { bg: "linear-gradient(135deg, #f1f5f9 0%, #cbd5e1 100%)", body: "#334155", accent: "#0ea5e9" },
+    convertible: { bg: "linear-gradient(135deg, #fce7f3 0%, #fbcfe8 100%)", body: "#9f1239", accent: "#fb7185" },
+    sports: { bg: "linear-gradient(135deg, #fee2e2 0%, #fecaca 100%)", body: "#b91c1c", accent: "#f87171" },
     luxury: { bg: "linear-gradient(135deg, #fce7f3 0%, #fbcfe8 100%)", body: "#881337", accent: "#f43f5e" },
   };
-  const palette = palettes[category] || palettes.sedan;
-  const isVan = category === "van";
-  const isSuv = category === "suv" || category === "wagon";
+  const palette = palettes[cat] || palettes.sedan;
+  const isVan = cat === "van";
+  const isSuv = cat === "suv" || cat === "wagon" || cat === "combi";
 
   const bodyPath = isVan
     ? "M36 96 L42 48 C44 38 52 34 64 34 L214 34 C228 34 240 46 246 66 L256 84 C260 92 256 102 246 102 L44 102 C38 102 35 99 36 96 Z"
@@ -394,24 +399,29 @@ async function fetchAndRenderVehicles() {
             ? `<span class="price-trip-total">${formatCHF(v.daily_rate_chf * days)} total (${days} ${days === 1 ? "day" : "days"})</span>`
             : "";
         const isOwnCar = state.user && state.user.user_id === v.owner_id;
+        const ratingVal = Number(v.rating || 5.0).toFixed(1);
+        const mediaHtml = v.image_url
+          ? `<img src="${escapeHtml(v.image_url)}" alt="${escapeHtml(v.make)} ${escapeHtml(v.model)}" loading="lazy" onerror="this.remove(); this.parentElement.classList.remove('has-photo');" />`
+          : art.svg;
         return `
           <article class="vehicle-card">
-            <div class="vehicle-thumb" style="background: ${art.bg};">
-              <span class="thumb-badge">${escapeHtml(v.fuel_type)}</span>
+            <div class="vehicle-thumb ${v.image_url ? "has-photo" : ""}" style="background: ${art.bg};">
+              <span class="thumb-badge">${v.rating >= 4.9 ? "Guest favorite" : escapeHtml(v.category)}</span>
               <span class="thumb-plate">${escapeHtml(v.license_plate)}</span>
-              ${art.svg}
+              ${mediaHtml}
             </div>
             <div class="vehicle-card-body">
               <div class="vehicle-title-row">
                 <h3>${escapeHtml(v.make)} ${escapeHtml(v.model)}</h3>
-                <span class="vehicle-year">${v.year}</span>
+                <span class="vehicle-rating">★ ${ratingVal}</span>
               </div>
               <p class="vehicle-meta-line">
-                ${escapeHtml(v.location)} · Host: ${escapeHtml(v.owner_name || `User #${v.owner_id}`)}
+                ${escapeHtml(v.location)} · ${v.year} · Host: ${escapeHtml(v.owner_name || `User #${v.owner_id}`)}
                 ${isOwnCar ? " <strong>(Your listing)</strong>" : ""}
               </p>
               <div class="spec-pills">
                 <span class="spec-pill">${escapeHtml(v.category)}</span>
+                <span class="spec-pill">${escapeHtml(v.fuel_type)}</span>
                 <span class="spec-pill">${escapeHtml(v.transmission)}</span>
                 <span class="spec-pill">${v.seats} seats</span>
               </div>
@@ -480,7 +490,9 @@ async function openBookingDialog(vehicleId) {
     const art = vehicleIllustration(vehicle.category, vehicle.fuel_type);
     const banner = document.getElementById("bd-illustration");
     banner.style.background = art.bg;
-    banner.innerHTML = art.svg;
+    banner.innerHTML = vehicle.image_url
+      ? `<img src="${escapeHtml(vehicle.image_url)}" alt="${escapeHtml(vehicle.make)} ${escapeHtml(vehicle.model)}" onerror="this.remove();" />`
+      : art.svg;
 
     document.getElementById("bd-description").textContent =
       vehicle.description || "Well-maintained peer-to-peer vehicle ready for Swiss road trips.";

@@ -130,8 +130,8 @@ pip install -r requirements.txt
 
 ### 2. Start the Application
 
-```bash
-uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
+```powershell
+.\.venv\Scripts\uvicorn.exe app.main:app --reload --host 127.0.0.1 --port 8000
 ```
 
 - **Web Application UI:** [http://127.0.0.1:8000](http://127.0.0.1:8000)

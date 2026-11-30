@@ -1,9 +1,9 @@
-"""Automated API, authentication, role-control, and business rule tests for EasyDrive."""
+"""Automated API, SQLite persistence, auth, role-control, and frontend tests for EasyDrive."""
 
 from fastapi.testclient import TestClient
 
 from app.main import app
-from app.storage import load_store, reset_store
+from app.storage import DEFAULT_DB_PATH, get_connection, load_store, reset_store
 
 client = TestClient(app)
 
@@ -24,8 +24,20 @@ def _login_headers(email: str, password: str) -> dict:
 
 
 # ---------------------------------------------------------------------------
-# Existing Milestone 2 Regression Tests (Backwards Compatibility)
+# Milestone 2 & 3 Regression Tests (Backwards Compatibility)
 # ---------------------------------------------------------------------------
+
+
+def test_frontend_served_at_root() -> None:
+    """Milestone 3: GET / serves the connected EasyDrive HTML frontend and health endpoint works."""
+    response = client.get("/")
+    assert response.status_code == 200
+    assert "Find the Perfect Car to Rent on EasyDrive" in response.text
+    assert 'id="booking-dialog"' in response.text
+
+    health = client.get("/api/v1/health")
+    assert health.status_code == 200
+    assert health.json()["status"] == "ok"
 
 
 def test_filter_available_vehicles_by_city_and_dates() -> None:
@@ -41,8 +53,8 @@ def test_filter_available_vehicles_by_city_and_dates() -> None:
     assert 106 in vehicle_ids
 
 
-def test_create_booking_success_and_persists_to_store() -> None:
-    """Creating a valid booking returns 201 Created, calculates price, and persists to SQLite."""
+def test_create_booking_success_and_persists_to_sqlite() -> None:
+    """Creating a valid booking returns 201 Created, calculates price, and saves to SQLite."""
     payload = {
         "vehicle_id": 105,
         "renter_id": 42,
@@ -58,13 +70,19 @@ def test_create_booking_success_and_persists_to_store() -> None:
     assert data["total_price_chf"] == 150.00
     assert data["status"] == "PENDING"
 
-    store = load_store()
-    saved_ids = [b["booking_id"] for b in store["bookings"]]
-    assert 9012 in saved_ids
+    assert DEFAULT_DB_PATH.exists()
+    with get_connection() as conn:
+        row = conn.execute(
+            "SELECT booking_id, total_price_chf, status FROM bookings WHERE booking_id = 9012"
+        ).fetchone()
+        assert row is not None
+        assert row["booking_id"] == 9012
+        assert float(row["total_price_chf"]) == 150.00
+        assert row["status"] == "PENDING"
 
 
-def test_create_booking_conflict_leaves_store_unchanged() -> None:
-    """Rule 1: Overlapping dates return 409 Conflict and do not modify stored bookings."""
+def test_create_booking_conflict_leaves_sqlite_unchanged() -> None:
+    """Rule 1: Overlapping dates return 409 Conflict and do not modify SQLite bookings."""
     before_count = len(load_store()["bookings"])
     payload = {
         "vehicle_id": 105,
@@ -179,7 +197,7 @@ def test_renter_upgrade_to_host_and_vehicle_crud_role_guards() -> None:
         "year": 2025,
         "license_plate": "BS-77123",
         "location": "Basel",
-        "category": "suv",
+        "category": "SUV",
         "transmission": "automatic",
         "fuel_type": "electric",
         "seats": 5,
@@ -262,16 +280,19 @@ def test_authenticated_booking_workflow_and_permissions() -> None:
     assert completed.json()["status"] == "COMPLETED"
 
 
-def test_enhanced_vehicle_filters_and_availability_endpoint() -> None:
-    """Filtering by category, fuel_type, seats, max_daily_rate, and keyword works accurately."""
+def test_enhanced_vehicle_filters_users_and_availability_endpoint() -> None:
+    """Filtering by car_type/category, fuel_type, max_daily_rate, /users, and /availability works."""
+    users_resp = client.get("/api/v1/users")
+    assert users_resp.status_code == 200
+    assert len(users_resp.json()) == 5
+
     ev_resp = client.get("/api/v1/vehicles", params={"fuel_type": "electric", "max_daily_rate": 80})
     assert ev_resp.status_code == 200
-    ev_ids = [v["vehicle_id"] for v in ev_resp.json()]
-    assert ev_ids == [105]
+    assert [v["vehicle_id"] for v in ev_resp.json()] == [105]
 
-    van_resp = client.get("/api/v1/vehicles", params={"min_seats": 7, "category": "van"})
-    assert van_resp.status_code == 200
-    assert [v["vehicle_id"] for v in van_resp.json()] == [203]
+    conv_resp = client.get("/api/v1/vehicles", params={"car_type": "Convertible"})
+    assert conv_resp.status_code == 200
+    assert sorted(v["vehicle_id"] for v in conv_resp.json()) == [304, 305]
 
     avail = client.get("/api/v1/vehicles/105/availability")
     assert avail.status_code == 200
@@ -307,15 +328,15 @@ def test_admin_full_management_kpis_users_vehicles_and_bookings() -> None:
     """Admin can read KPIs, manage user roles/status, moderate vehicles, and update bookings."""
     admin_headers = _login_headers("admin@easydrive.ch", "admin123")
 
-    # 1. KPIs
+    # 1. KPIs (5 users, 8 vehicles, 4 bookings: 190 + 150 + 116 confirmed/completed = 456; + 225 pending = 681)
     stats_resp = client.get("/api/v1/admin/stats", headers=admin_headers)
     assert stats_resp.status_code == 200
     stats = stats_resp.json()
     assert stats["total_users"] == 5
-    assert stats["total_vehicles"] == 6
+    assert stats["total_vehicles"] == 8
     assert stats["total_bookings"] == 4
-    assert stats["confirmed_revenue_chf"] == 580.0  # 190 + 150 + 240
-    assert stats["total_volume_chf"] == 910.0       # 580 + 330 pending
+    assert stats["confirmed_revenue_chf"] == 456.0
+    assert stats["total_volume_chf"] == 681.0
 
     # 2. User management & admin self-protection
     self_demote = client.patch(
@@ -367,16 +388,5 @@ def test_admin_full_management_kpis_users_vehicles_and_bookings() -> None:
     reset_resp = client.post("/api/v1/reset")
     assert reset_resp.status_code == 200
     assert reset_resp.json()["users_count"] == 5
-    assert reset_resp.json()["vehicles_count"] == 6
+    assert reset_resp.json()["vehicles_count"] == 8
     assert reset_resp.json()["bookings_count"] == 4
-
-
-def test_frontend_and_health_endpoints_served() -> None:
-    """Root route serves HTML Web UI and /api/v1/health reports SQLite service status."""
-    root = client.get("/")
-    assert root.status_code == 200
-    assert "EasyDrive" in root.text
-
-    health = client.get("/api/v1/health")
-    assert health.status_code == 200
-    assert health.json()["status"] == "ok"

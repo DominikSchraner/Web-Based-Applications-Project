@@ -86,14 +86,15 @@
                   type="text"
                   id="hero-location"
                   list="swiss-cities"
-                  placeholder="Basel, Zurich, Bern, Lucerne, Geneva..."
+                  placeholder="Basel, Zurich, Munich, Lake Como..."
                   autocomplete="off"
                 />
                 <datalist id="swiss-cities">
                   <option value="Basel"></option>
                   <option value="Zurich"></option>
+                  <option value="Munich"></option>
+                  <option value="Lake Como"></option>
                   <option value="Bern"></option>
-                  <option value="Lucerne"></option>
                   <option value="Geneva"></option>
                 </datalist>
               </div>
@@ -111,12 +112,12 @@
                 <label for="hero-category">Car Type</label>
                 <select id="hero-category">
                   <option value="">Any</option>
-                  <option value="compact">Compact</option>
-                  <option value="sedan">Sedan</option>
-                  <option value="wagon">Wagon / Combi</option>
-                  <option value="suv">SUV</option>
-                  <option value="van">Van (7+ seats)</option>
-                  <option value="luxury">Luxury</option>
+                  <option value="Electric">Electric</option>
+                  <option value="Combi">Combi</option>
+                  <option value="SUV">SUV</option>
+                  <option value="Convertible">Convertible</option>
+                  <option value="Sports">Sports</option>
+                  <option value="Compact">Compact</option>
                 </select>
               </div>
               <button type="submit" class="btn btn-primary btn-block btn-lg">Search Available Cars</button>
@@ -248,8 +249,9 @@
               <option value="">All cities</option>
               <option value="Basel">Basel</option>
               <option value="Zurich">Zurich</option>
+              <option value="Munich">Munich</option>
+              <option value="Lake Como">Lake Como</option>
               <option value="Bern">Bern</option>
-              <option value="Lucerne">Lucerne</option>
               <option value="Geneva">Geneva</option>
             </select>
           </div>
@@ -257,12 +259,12 @@
             <label for="filter-category">Category</label>
             <select id="filter-category">
               <option value="">All types</option>
-              <option value="compact">Compact</option>
-              <option value="sedan">Sedan</option>
-              <option value="wagon">Wagon</option>
-              <option value="suv">SUV</option>
-              <option value="van">Van</option>
-              <option value="luxury">Luxury</option>
+              <option value="Electric">Electric</option>
+              <option value="Combi">Combi</option>
+              <option value="SUV">SUV</option>
+              <option value="Convertible">Convertible</option>
+              <option value="Sports">Sports</option>
+              <option value="Compact">Compact</option>
             </select>
           </div>
           <div class="filter-item">
@@ -700,12 +702,14 @@
           <div class="field-group">
             <label for="vd-category">Category</label>
             <select id="vd-category">
-              <option value="compact">Compact</option>
-              <option value="sedan" selected>Sedan</option>
-              <option value="wagon">Wagon</option>
-              <option value="suv">SUV</option>
-              <option value="van">Van</option>
-              <option value="luxury">Luxury</option>
+              <option value="Electric">Electric</option>
+              <option value="Compact" selected>Compact</option>
+              <option value="Combi">Combi</option>
+              <option value="SUV">SUV</option>
+              <option value="Convertible">Convertible</option>
+              <option value="Sports">Sports</option>
+              <option value="Sedan">Sedan</option>
+              <option value="Van">Van</option>
             </select>
           </div>
           <div class="field-group">

@@ -7,7 +7,6 @@ from pydantic import BaseModel, Field, model_validator
 
 RoleType = Literal["renter", "owner", "admin"]
 SelfRegisterRole = Literal["renter", "owner"]
-VehicleCategory = Literal["compact", "sedan", "wagon", "suv", "van", "luxury"]
 TransmissionType = Literal["automatic", "manual"]
 FuelType = Literal["electric", "hybrid", "petrol", "diesel"]
 BookingStatus = Literal["PENDING", "CONFIRMED", "CANCELLED", "COMPLETED"]
@@ -76,12 +75,18 @@ class VehicleBase(BaseModel):
     year: int = Field(..., ge=1990, le=2030, examples=[2024])
     license_plate: str = Field(..., min_length=3, max_length=20, examples=["BS-48291"])
     location: str = Field(..., min_length=2, max_length=80, examples=["Basel"])
-    category: VehicleCategory = "sedan"
+    category: str = Field(
+        default="Compact",
+        min_length=2,
+        max_length=40,
+        description="Vehicle category (e.g., Electric, SUV, Convertible, Combi, Sports, Compact)",
+    )
     transmission: TransmissionType = "automatic"
     fuel_type: FuelType = "electric"
     seats: int = Field(default=5, ge=1, le=9)
     daily_rate_chf: float = Field(..., gt=0, description="Daily rental rate in CHF (must be > 0)")
     is_active: bool = True
+    rating: float = Field(default=5.0, ge=1.0, le=5.0)
     image_url: Optional[str] = Field(default=None, max_length=500)
     description: Optional[str] = Field(default=None, max_length=600)
 
@@ -96,12 +101,13 @@ class VehicleUpdate(BaseModel):
     year: Optional[int] = Field(default=None, ge=1990, le=2030)
     license_plate: Optional[str] = Field(default=None, min_length=3, max_length=20)
     location: Optional[str] = Field(default=None, min_length=2, max_length=80)
-    category: Optional[VehicleCategory] = None
+    category: Optional[str] = Field(default=None, min_length=2, max_length=40)
     transmission: Optional[TransmissionType] = None
     fuel_type: Optional[FuelType] = None
     seats: Optional[int] = Field(default=None, ge=1, le=9)
     daily_rate_chf: Optional[float] = Field(default=None, gt=0)
     is_active: Optional[bool] = None
+    rating: Optional[float] = Field(default=None, ge=1.0, le=5.0)
     image_url: Optional[str] = Field(default=None, max_length=500)
     description: Optional[str] = Field(default=None, max_length=600)
 

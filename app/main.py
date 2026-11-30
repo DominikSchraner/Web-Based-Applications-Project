@@ -1,5 +1,6 @@
 """FastAPI entrypoint, authentication dependencies, REST routes, and static UI serving for EasyDrive."""
 
+from contextlib import asynccontextmanager
 from datetime import date
 from pathlib import Path
 from typing import Any, Dict, List, Optional
@@ -30,7 +31,7 @@ from app.storage import init_db, reset_store
 STATIC_DIR = Path(__file__).resolve().parent / "static"
 
 app = FastAPI(
-    title="EasyDrive — Peer-to-Peer Vehicle Rental API",
+    title="EasyDrive — Peer-to-Peer Vehicle Rental API & Web App",
     description=(
         "Full-stack REST API and Web UI for EasyDrive. Supports user registration/login with "
         "role-based access control (renter, owner, admin), vehicle discovery and fleet CRUD, "
@@ -134,11 +135,18 @@ def health_check() -> dict:
     return {
         "service": "EasyDrive API",
         "version": "2.0.0",
-        "status": "ok",
+        "database": "SQLite (data/easydrive.db)",
         "storage": "sqlite (data/easydrive.db)",
+        "status": "ok",
         "docs": "/docs",
         "openapi": "/openapi.json",
     }
+
+
+@app.get("/api/v1/users", response_model=List[User], tags=["Users"])
+def get_users() -> List[dict]:
+    """List public user profiles (Renters, Owners, Admin) for demo role switching."""
+    return services.list_users()
 
 
 # ---------------------------------------------------------------------------
@@ -195,9 +203,10 @@ def become_host_endpoint(current_user: Dict[str, Any] = Depends(get_current_user
 
 @app.get("/api/v1/vehicles", response_model=List[Vehicle], tags=["Vehicles"])
 def get_vehicles(
-    location: Optional[str] = Query(default=None, description="Filter by city (e.g., Basel, Zurich)"),
+    location: Optional[str] = Query(default=None, description="Filter by city (e.g., Basel, Zurich, Munich, Lake Como)"),
     start_date: Optional[date] = Query(default=None, description="Desired start date (YYYY-MM-DD)"),
     end_date: Optional[date] = Query(default=None, description="Desired end date (YYYY-MM-DD)"),
+    car_type: Optional[str] = Query(default=None, description="Filter by category (Electric, SUV, Convertible, Combi, Sports)"),
     include_inactive: bool = Query(default=False, description="Include deactivated listings"),
     category: Optional[str] = Query(
         default=None, description="Filter by category (compact, sedan, wagon, suv, van, luxury)"
@@ -217,6 +226,7 @@ def get_vehicles(
         location=location,
         start_date=start_date,
         end_date=end_date,
+        car_type=car_type,
         include_inactive=include_inactive,
         category=category,
         transmission=transmission,
@@ -415,6 +425,7 @@ def reset_demo_data() -> dict:
     state = reset_store()
     return {
         "status": "reset",
+        "database": "data/easydrive.db",
         "users_count": len(state["users"]),
         "vehicles_count": len(state["vehicles"]),
         "bookings_count": len(state["bookings"]),

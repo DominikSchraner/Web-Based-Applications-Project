@@ -121,6 +121,21 @@ def resolve_user_from_token(
     return user
 
 
+def list_users(db_path: Path = DEFAULT_DB_PATH) -> List[Dict[str, Any]]:
+    """Return public user profiles for demo switching and host attribution."""
+    return [
+        {
+            "user_id": u["user_id"],
+            "name": u["name"],
+            "email": u["email"],
+            "role": u["role"],
+            "is_active": u["is_active"],
+            "created_at": u.get("created_at"),
+        }
+        for u in list_users_with_stats(db_path=db_path)
+    ]
+
+
 def upgrade_to_host(
     current_user: Dict[str, Any], db_path: Path = DEFAULT_DB_PATH
 ) -> Dict[str, Any]:
@@ -141,6 +156,7 @@ def list_available_vehicles(
     location: Optional[str] = None,
     start_date: Optional[date] = None,
     end_date: Optional[date] = None,
+    car_type: Optional[str] = None,
     include_inactive: bool = False,
     category: Optional[str] = None,
     transmission: Optional[str] = None,
@@ -163,7 +179,8 @@ def list_available_vehicles(
     bookings = list_bookings_rows(db_path=db_path)
 
     loc_filter = location.strip().lower() if location else None
-    cat_filter = category.strip().lower() if category else None
+    raw_cat = category or car_type
+    cat_filter = raw_cat.strip().lower() if raw_cat and raw_cat.strip().lower() != "any" else None
     trans_filter = transmission.strip().lower() if transmission else None
     fuel_filter = fuel_type.strip().lower() if fuel_type else None
     query_filter = q.strip().lower() if q else None
@@ -176,8 +193,11 @@ def list_available_vehicles(
             continue
         if loc_filter and loc_filter not in vehicle.get("location", "").lower():
             continue
-        if cat_filter and vehicle.get("category", "sedan").lower() != cat_filter:
-            continue
+        if cat_filter:
+            veh_cat = vehicle.get("category", "Compact").lower()
+            veh_fuel = vehicle.get("fuel_type", "").lower()
+            if veh_cat != cat_filter and veh_fuel != cat_filter:
+                continue
         if trans_filter and vehicle.get("transmission", "").lower() != trans_filter:
             continue
         if fuel_filter and vehicle.get("fuel_type", "").lower() != fuel_filter:
@@ -213,8 +233,8 @@ def list_available_vehicles(
                     continue
                 if booking["status"] not in ("PENDING", "CONFIRMED"):
                     continue
-                b_start = date.fromisoformat(booking["start_date"])
-                b_end = date.fromisoformat(booking["end_date"])
+                b_start = date.fromisoformat(str(booking["start_date"]))
+                b_end = date.fromisoformat(str(booking["end_date"]))
                 if dates_overlap(start_date, end_date, b_start, b_end):
                     has_conflict = True
                     break
@@ -384,7 +404,7 @@ def create_booking(
     db_path: Path = DEFAULT_DB_PATH,
 ) -> Dict[str, Any]:
     """
-    Validate and create a new booking enforcing:
+    Validate and create a new booking in SQLite enforcing:
     - Rule 1: No double-booking for overlapping PENDING or CONFIRMED bookings (409 Conflict)
     - Rule 3: Server-side total_price_chf calculation (rental_days * daily_rate_chf)
     - Rule 4: Self-booking restriction (owner cannot rent their own vehicle)
@@ -467,8 +487,8 @@ def create_booking(
             continue
         if existing["status"] not in ("PENDING", "CONFIRMED"):
             continue
-        existing_start = date.fromisoformat(existing["start_date"])
-        existing_end = date.fromisoformat(existing["end_date"])
+        existing_start = date.fromisoformat(str(existing["start_date"]))
+        existing_end = date.fromisoformat(str(existing["end_date"]))
         if dates_overlap(payload.start_date, payload.end_date, existing_start, existing_end):
             raise HTTPException(
                 status_code=status.HTTP_409_CONFLICT,

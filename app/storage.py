@@ -3,6 +3,7 @@
 from contextlib import contextmanager
 from datetime import datetime, timezone
 import json
+import sqlite3
 from pathlib import Path
 import sqlite3
 from typing import Any, Dict, Generator, List, Optional
@@ -82,12 +83,13 @@ def _create_schema(conn: sqlite3.Connection) -> None:
             year INTEGER NOT NULL,
             license_plate TEXT NOT NULL,
             location TEXT NOT NULL,
-            category TEXT NOT NULL DEFAULT 'sedan',
+            category TEXT NOT NULL DEFAULT 'Compact',
             transmission TEXT NOT NULL DEFAULT 'automatic',
             fuel_type TEXT NOT NULL DEFAULT 'electric',
             seats INTEGER NOT NULL DEFAULT 5,
             daily_rate_chf REAL NOT NULL CHECK(daily_rate_chf > 0),
             is_active INTEGER NOT NULL DEFAULT 1,
+            rating REAL NOT NULL DEFAULT 5.0,
             image_url TEXT,
             description TEXT,
             FOREIGN KEY (owner_id) REFERENCES users(user_id) ON DELETE CASCADE
@@ -119,7 +121,8 @@ def _create_schema(conn: sqlite3.Connection) -> None:
     _ensure_column(conn, "users", "password_hash", "TEXT NOT NULL DEFAULT ''")
     _ensure_column(conn, "users", "is_active", "INTEGER NOT NULL DEFAULT 1")
     _ensure_column(conn, "users", "created_at", f"TEXT NOT NULL DEFAULT '{DEFAULT_SEED_CREATED_AT}'")
-    _ensure_column(conn, "vehicles", "category", "TEXT NOT NULL DEFAULT 'sedan'")
+    _ensure_column(conn, "vehicles", "category", "TEXT NOT NULL DEFAULT 'Compact'")
+    _ensure_column(conn, "vehicles", "rating", "REAL NOT NULL DEFAULT 5.0")
     _ensure_column(conn, "vehicles", "image_url", "TEXT")
     _ensure_column(conn, "vehicles", "description", "TEXT")
 
@@ -147,12 +150,13 @@ def _row_to_vehicle(row: sqlite3.Row) -> Dict[str, Any]:
         "year": int(row["year"]),
         "license_plate": row["license_plate"],
         "location": row["location"],
-        "category": row["category"] or "sedan",
+        "category": row["category"] or "Compact",
         "transmission": row["transmission"],
         "fuel_type": row["fuel_type"],
         "seats": int(row["seats"]),
         "daily_rate_chf": float(row["daily_rate_chf"]),
         "is_active": bool(row["is_active"]),
+        "rating": float(row["rating"]) if "rating" in row.keys() and row["rating"] is not None else 5.0,
         "image_url": row["image_url"],
         "description": row["description"],
     }
@@ -238,9 +242,9 @@ def _seed_into_connection(conn: sqlite3.Connection) -> None:
             INSERT INTO vehicles (
                 vehicle_id, owner_id, make, model, year, license_plate,
                 location, category, transmission, fuel_type, seats,
-                daily_rate_chf, is_active, image_url, description
+                daily_rate_chf, is_active, rating, image_url, description
             )
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
                 int(vehicle["vehicle_id"]),
@@ -250,12 +254,13 @@ def _seed_into_connection(conn: sqlite3.Connection) -> None:
                 int(vehicle["year"]),
                 vehicle["license_plate"],
                 vehicle["location"],
-                vehicle.get("category", "sedan"),
+                vehicle.get("category", "Compact"),
                 vehicle.get("transmission", "automatic"),
                 vehicle.get("fuel_type", "electric"),
                 int(vehicle.get("seats", 5)),
                 float(vehicle["daily_rate_chf"]),
                 1 if vehicle.get("is_active", True) else 0,
+                float(vehicle.get("rating", 5.0)),
                 vehicle.get("image_url"),
                 vehicle.get("description"),
             ),
@@ -292,6 +297,9 @@ def init_db(db_path: Path = DEFAULT_DB_PATH) -> None:
         count = conn.execute("SELECT COUNT(*) FROM users").fetchone()[0]
         if count == 0:
             _seed_into_connection(conn)
+
+
+ensure_db_initialized = init_db
 
 
 def reset_store(db_path: Path = DEFAULT_DB_PATH) -> Dict[str, Any]:
@@ -550,9 +558,9 @@ def insert_vehicle_row(data: Dict[str, Any], db_path: Path = DEFAULT_DB_PATH) ->
             INSERT INTO vehicles (
                 vehicle_id, owner_id, make, model, year, license_plate,
                 location, category, transmission, fuel_type, seats,
-                daily_rate_chf, is_active, image_url, description
+                daily_rate_chf, is_active, rating, image_url, description
             )
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
                 next_id,
@@ -562,12 +570,13 @@ def insert_vehicle_row(data: Dict[str, Any], db_path: Path = DEFAULT_DB_PATH) ->
                 int(data["year"]),
                 data["license_plate"].strip(),
                 data["location"].strip(),
-                data.get("category", "sedan"),
+                data.get("category", "Compact"),
                 data.get("transmission", "automatic"),
                 data.get("fuel_type", "electric"),
                 int(data.get("seats", 5)),
                 float(data["daily_rate_chf"]),
                 1 if data.get("is_active", True) else 0,
+                float(data.get("rating", 5.0)),
                 data.get("image_url"),
                 data.get("description"),
             ),
@@ -593,6 +602,7 @@ def update_vehicle_row(
         "seats",
         "daily_rate_chf",
         "is_active",
+        "rating",
         "image_url",
         "description",
     }

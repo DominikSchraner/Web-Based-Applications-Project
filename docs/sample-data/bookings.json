@@ -25,26 +25,26 @@
   },
   {
     "booking_id": 9008,
-    "vehicle_id": 202,
+    "vehicle_id": 304,
     "renter_id": 42,
     "start_date": "2026-12-15",
     "end_date": "2026-12-18",
     "rental_days": 3,
-    "total_price_chf": 330.00,
+    "total_price_chf": 225.00,
     "status": "PENDING",
-    "notes": "Winter weekend getaway in the Bernese Oberland.",
+    "notes": "Weekend drive around Lake Como.",
     "created_at": "2026-11-18T11:20:00Z"
   },
   {
     "booking_id": 9010,
-    "vehicle_id": 203,
+    "vehicle_id": 301,
     "renter_id": 48,
     "start_date": "2026-10-05",
     "end_date": "2026-10-07",
     "rental_days": 2,
-    "total_price_chf": 240.00,
+    "total_price_chf": 116.00,
     "status": "COMPLETED",
-    "notes": "Family hike around Lake Lucerne.",
+    "notes": "Weekend visit to Munich.",
     "created_at": "2026-10-01T14:05:00Z"
   }
 ]

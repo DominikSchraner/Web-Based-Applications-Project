@@ -38,7 +38,10 @@
       "fuel_type": "electric",
       "seats": 5,
       "daily_rate_chf": 75.0,
-      "is_active": true
+      "is_active": true,
+      "category": "Electric",
+      "rating": 5.0,
+      "image_url": "https://images.unsplash.com/photo-1549399542-7e3f8b79c341?auto=format&fit=crop&w=800&q=80"
     },
     {
       "vehicle_id": 106,
@@ -52,7 +55,10 @@
       "fuel_type": "hybrid",
       "seats": 5,
       "daily_rate_chf": 65.0,
-      "is_active": true
+      "is_active": true,
+      "category": "Combi",
+      "rating": 4.9,
+      "image_url": "https://images.unsplash.com/photo-1541899481282-d53bffe3c35d?auto=format&fit=crop&w=800&q=80"
     },
     {
       "vehicle_id": 201,
@@ -66,7 +72,95 @@
       "fuel_type": "electric",
       "seats": 5,
       "daily_rate_chf": 95.0,
-      "is_active": true
+      "is_active": true,
+      "category": "Electric",
+      "rating": 5.0,
+      "image_url": "https://images.unsplash.com/photo-1560958089-b8a1929cea89?auto=format&fit=crop&w=800&q=80"
+    },
+    {
+      "vehicle_id": 301,
+      "owner_id": 12,
+      "make": "BMW",
+      "model": "X3 xDrive",
+      "year": 2024,
+      "license_plate": "M-ED-4012",
+      "location": "Munich",
+      "transmission": "automatic",
+      "fuel_type": "hybrid",
+      "seats": 5,
+      "daily_rate_chf": 58.0,
+      "is_active": true,
+      "category": "SUV",
+      "rating": 5.0,
+      "image_url": "https://images.unsplash.com/photo-1555215695-3004980ad54e?auto=format&fit=crop&w=800&q=80"
+    },
+    {
+      "vehicle_id": 302,
+      "owner_id": 15,
+      "make": "Ferrari",
+      "model": "488 GTB",
+      "year": 2023,
+      "license_plate": "M-GT-8800",
+      "location": "Munich",
+      "transmission": "automatic",
+      "fuel_type": "petrol",
+      "seats": 2,
+      "daily_rate_chf": 240.0,
+      "is_active": true,
+      "category": "Sports",
+      "rating": 5.0,
+      "image_url": "https://images.unsplash.com/photo-1583121274602-3e2820c69888?auto=format&fit=crop&w=800&q=80"
+    },
+    {
+      "vehicle_id": 303,
+      "owner_id": 12,
+      "make": "Jeep",
+      "model": "Wrangler Rubicon",
+      "year": 2024,
+      "license_plate": "M-JW-7711",
+      "location": "Munich",
+      "transmission": "automatic",
+      "fuel_type": "petrol",
+      "seats": 5,
+      "daily_rate_chf": 75.0,
+      "is_active": true,
+      "category": "SUV",
+      "rating": 4.9,
+      "image_url": "https://images.unsplash.com/photo-1533473359331-0135ef1b58bf?auto=format&fit=crop&w=800&q=80"
+    },
+    {
+      "vehicle_id": 304,
+      "owner_id": 15,
+      "make": "Alfa Romeo",
+      "model": "Spider Classic",
+      "year": 2021,
+      "license_plate": "CO-44219",
+      "location": "Lake Como",
+      "transmission": "manual",
+      "fuel_type": "petrol",
+      "seats": 2,
+      "daily_rate_chf": 75.0,
+      "is_active": true,
+      "category": "Convertible",
+      "rating": 4.9,
+      "image_url": "https://images.unsplash.com/photo-1503376780353-7e6692767b70?auto=format&fit=crop&w=800&q=80"
+    },
+    {
+      "vehicle_id": 305,
+      "owner_id": 15,
+      "make": "Porsche",
+      "model": "911 Cabriolet",
+      "year": 2024,
+      "license_plate": "CO-91100",
+      "location": "Lake Como",
+      "transmission": "automatic",
+      "fuel_type": "petrol",
+      "seats": 4,
+      "daily_rate_chf": 180.0,
+      "is_active": true,
+      "category": "Convertible",
+      "rating": 5.0,
+      "image_url": "https://images.unsplash.com/photo-1502877338535-766e1452684a?auto=format&fit=crop&w=800&q=80"
     }
   ],
   "bookings": [
@@ -93,6 +187,18 @@
       "status": "CONFIRMED",
       "notes": "Moving small boxes in Basel.",
       "created_at": "2026-11-12T16:40:00Z"
+    },
+    {
+      "booking_id": 9012,
+      "vehicle_id": 105,
+      "renter_id": 42,
+      "start_date": "2026-12-10",
+      "end_date": "2026-12-12",
+      "rental_days": 2,
+      "total_price_chf": 150.0,
+      "status": "PENDING",
+      "notes": "Weekend trip, pickup at 09:00.",
+      "created_at": "2026-11-16T15:44:55Z"
     }
   ]
 }
