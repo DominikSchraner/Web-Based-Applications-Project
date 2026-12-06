@@ -28,21 +28,22 @@
           <span class="nav-badge hidden" id="nav-bookings-badge">0</span>
         </button>
         <button class="nav-tab" data-view="host" id="nav-host">Host Dashboard</button>
+        <button class="nav-tab" data-view="profile" id="nav-profile">Profile</button>
         <button class="nav-tab nav-tab-admin hidden" data-view="admin" id="nav-admin">
           <span class="admin-dot"></span> Admin
         </button>
       </nav>
 
       <div class="nav-actions">
-        <div class="demo-switcher" title="Quick demo account switcher for testing roles">
+        <div class="demo-switcher" title="Quick demo account switcher for testing">
           <label for="demo-account-select" class="sr-only">Quick demo switcher</label>
-          <select id="demo-account-select" aria-label="Quick Demo Role Switcher">
+          <select id="demo-account-select" aria-label="Quick Demo Account Switcher">
             <option value="">Demo Switch...</option>
             <option value="guest">Visitor (Logged Out)</option>
-            <option value="anna.keller@example.ch">Anna Keller (Renter)</option>
-            <option value="marc.weber@example.ch">Marc Weber (Renter)</option>
-            <option value="lukas.meier@example.ch">Lukas Meier (Owner)</option>
-            <option value="elena.rossi@example.ch">Elena Rossi (Owner)</option>
+            <option value="anna.keller@example.ch">Anna Keller (User · No License)</option>
+            <option value="marc.weber@example.ch">Marc Weber (User · No License)</option>
+            <option value="lukas.meier@example.ch">Lukas Meier (User · Licensed)</option>
+            <option value="elena.rossi@example.ch">Elena Rossi (User · Licensed)</option>
             <option value="admin@easydrive.ch">Admin User (Admin)</option>
           </select>
         </div>
@@ -53,13 +54,13 @@
         </div>
 
         <div id="auth-logged-in" class="user-menu hidden">
-          <div class="user-chip">
+          <button type="button" class="user-chip user-chip-btn" id="btn-open-profile-chip" title="Open Profile & Driver's License Settings">
             <span class="user-avatar" id="user-avatar">AK</span>
             <div class="user-meta">
               <span class="user-name" id="user-name">Anna Keller</span>
-              <span class="role-pill" id="user-role-pill">RENTER</span>
+              <span class="role-pill" id="user-role-pill">MEMBER</span>
             </div>
-          </div>
+          </button>
           <button class="btn btn-outline btn-sm" id="btn-logout">Log out</button>
         </div>
       </div>
@@ -78,7 +79,7 @@
         <div class="hero-layout">
           <div class="hero-search-card">
             <h1>Find the Perfect Car to Rent on EasyDrive</h1>
-            <p class="hero-subtitle">Discover local peer-to-peer vehicles across Switzerland for your next journey.</p>
+            <p class="hero-subtitle">One unified account to rent local cars or list your own vehicle across Switzerland.</p>
             <form id="hero-search-form" class="hero-form">
               <div class="field-group">
                 <label for="hero-location">Location</label>
@@ -148,40 +149,29 @@
                 </linearGradient>
               </defs>
               <rect width="800" height="460" fill="url(#skyGrad)"/>
-              <!-- Distant Swiss Alps -->
               <path d="M0 240 L120 110 L230 195 L380 75 L520 175 L660 95 L800 185 L800 265 L0 265 Z" fill="#47668a" opacity="0.85"/>
               <path d="M380 75 L340 120 L375 110 L405 130 L422 105 Z" fill="#f8fafc" opacity="0.7"/>
               <path d="M660 95 L628 135 L660 125 L692 140 Z" fill="#f8fafc" opacity="0.65"/>
               <path d="M0 260 L150 180 L310 235 L470 165 L650 220 L800 175 L800 285 L0 285 Z" fill="#335474"/>
-              <!-- Alpine Lake -->
               <rect x="0" y="255" width="800" height="80" fill="url(#lakeGrad)" opacity="0.75"/>
-              <!-- Lakeside Shoreline & Greenery -->
               <path d="M460 285 Q620 225 800 245 L800 325 L430 325 Z" fill="#2d4c3b"/>
               <path d="M0 325 L800 295 L800 460 L0 460 Z" fill="url(#roadGrad)"/>
-              <!-- Guardrail -->
               <line x1="0" y1="322" x2="800" y2="292" stroke="#cbd5e1" stroke-width="5"/>
               <line x1="0" y1="329" x2="800" y2="299" stroke="#94a3b8" stroke-width="2"/>
-              <!-- Road Lane Marking -->
               <line x1="600" y1="380" x2="730" y2="460" stroke="#f8fafc" stroke-width="6" stroke-linecap="round"/>
-              <!-- Car Shadow -->
               <ellipse cx="470" cy="378" rx="200" ry="26" fill="#0f172a" opacity="0.55"/>
-              <!-- Sleek Modern Electric Car -->
               <path d="M295 322 C305 278 355 215 445 206 C535 198 615 218 655 268 L675 318 C680 335 674 358 654 362 L305 362 C286 360 284 340 295 322 Z" fill="url(#carBody)" stroke="#f8fafc" stroke-width="2"/>
-              <!-- Windshield & Side Windows -->
               <path d="M358 272 C384 232 435 218 505 218 C550 218 595 232 622 268 L530 278 L358 272 Z" fill="#0f172a" opacity="0.86"/>
               <path d="M372 266 C394 238 438 225 495 225 L480 270 Z" fill="#38bdf8" opacity="0.22"/>
-              <!-- Headlights -->
               <path d="M312 315 L368 308 L360 322 L308 326 Z" fill="#f8fafc"/>
               <path d="M510 310 L578 302 L584 318 L516 324 Z" fill="#f8fafc"/>
-              <!-- Grille Accent -->
               <path d="M385 328 L495 325 L485 344 L395 346 Z" fill="#1e293b"/>
-              <!-- Front & Rear Wheels -->
               <ellipse cx="628" cy="340" rx="22" ry="38" fill="#0f172a" stroke="#cbd5e1" stroke-width="3"/>
               <ellipse cx="628" cy="340" rx="11" ry="20" fill="#64748b"/>
               <ellipse cx="536" cy="355" rx="26" ry="38" fill="#0f172a" stroke="#cbd5e1" stroke-width="3"/>
               <ellipse cx="536" cy="355" rx="13" ry="20" fill="#64748b"/>
             </svg>
-            <div class="hero-caption-pill">Swiss P2P Car Sharing · Instant CHF Quotes</div>
+            <div class="hero-caption-pill">Unified P2P Car Sharing · Web-Based In-Person Handover</div>
           </div>
         </div>
 
@@ -194,36 +184,29 @@
                 <path d="m9 12 2 2 4-4"/>
               </svg>
             </div>
-            <h3>Enjoy Flexibility</h3>
-            <p>Book with transparent cancellation policies and automatic double-booking protection.</p>
+            <h3>Unified Member Account</h3>
+            <p>Rent cars and list your own vehicle from a single account — with automatic double-booking protection.</p>
           </div>
           <div class="pillar-item">
             <div class="pillar-icon">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <path d="M5 17H3a2 2 0 0 1-2-2v-4l3-6h12l3 6v4a2 2 0 0 1-2 2h-2"/>
-                <circle cx="7" cy="17" r="2"/>
-                <circle cx="17" cy="17" r="2"/>
+                <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
               </svg>
             </div>
-            <h3>Trusted Local Hosts</h3>
-            <p>Connect with private and business hosts across Basel, Zurich, Bern, Lucerne, and Geneva.</p>
+            <h3>Direct 1-on-1 Booking Chat</h3>
+            <p>Coordinate pick-up time and meeting spot directly with the host or renter right inside your booking.</p>
           </div>
           <div class="pillar-item">
             <div class="pillar-icon">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <line x1="4" y1="21" x2="4" y2="14"/>
-                <line x1="4" y1="10" x2="4" y2="3"/>
-                <line x1="12" y1="21" x2="12" y2="12"/>
-                <line x1="12" y1="8" x2="12" y2="3"/>
-                <line x1="20" y1="21" x2="20" y2="16"/>
-                <line x1="20" y1="12" x2="20" y2="3"/>
-                <line x1="1" y1="14" x2="7" y2="14"/>
-                <line x1="9" y1="8" x2="15" y2="8"/>
-                <line x1="17" y1="16" x2="23" y2="16"/>
+                <rect x="3" y="4" width="18" height="16" rx="2"/>
+                <path d="M7 9h10"/>
+                <path d="M7 13h6"/>
+                <path d="m15 15 2 2 3-3"/>
               </svg>
             </div>
-            <h3>Smart Filters &amp; CHF Pricing</h3>
-            <p>Filter by dates, fuel type, transmission, seats, and daily rate with server-verified CHF totals.</p>
+            <h3>In-Person Handover Protocol</h3>
+            <p>Manual license verification and web-based check-in/check-out photos for condition and mileage.</p>
           </div>
         </div>
       </div>
@@ -307,19 +290,19 @@
       </div>
     </section>
 
-    <!-- ==================== MY BOOKINGS VIEW (RENTER) ==================== -->
+    <!-- ==================== MY BOOKINGS VIEW (RENTER TRIPS) ==================== -->
     <section id="view-bookings" class="view container">
       <div class="view-header">
         <div>
           <h1>My Bookings</h1>
-          <p class="section-sub">Track your upcoming trips, server-verified CHF totals, and reservation status.</p>
+          <p class="section-sub">Track your trips, chat directly with the host, and complete your in-person handover protocol.</p>
         </div>
         <button class="btn btn-primary" id="btn-bookings-explore">+ Find a Car</button>
       </div>
 
       <div id="bookings-auth-guard" class="empty-state hidden">
         <h3>Sign in to view your bookings</h3>
-        <p>Log in as a renter, owner, or demo user to manage your reservations.</p>
+        <p>Log in with any EasyDrive account to manage your trips, chat with hosts, and complete handovers.</p>
         <button class="btn btn-primary" id="btn-bookings-login">Log in</button>
       </div>
 
@@ -338,22 +321,21 @@
       </div>
     </section>
 
-    <!-- ==================== HOST DASHBOARD VIEW (OWNER) ==================== -->
+    <!-- ==================== HOST DASHBOARD VIEW (ANY REGISTERED USER) ==================== -->
     <section id="view-host" class="view container">
       <div class="view-header">
         <div>
           <h1>Host Dashboard</h1>
-          <p class="section-sub">Manage your vehicle fleet, daily CHF rates, and incoming renter requests.</p>
+          <p class="section-sub">Every EasyDrive member can list vehicles, approve bookings, chat with renters, and confirm in-person handovers.</p>
         </div>
         <button class="btn btn-primary hidden" id="btn-add-vehicle">+ List New Vehicle</button>
       </div>
 
       <div id="host-auth-guard" class="empty-state hidden">
-        <h3>Become an EasyDrive Host</h3>
-        <p id="host-guard-message">Sign in with an Owner account or upgrade your account to start listing vehicles.</p>
+        <h3>Share Your Car on EasyDrive</h3>
+        <p id="host-guard-message">Sign in or create a free EasyDrive account to immediately list your vehicles and manage incoming requests.</p>
         <div class="empty-state-actions">
-          <button class="btn btn-primary" id="btn-host-login">Log in / Register as Host</button>
-          <button class="btn btn-primary hidden" id="btn-become-host-upgrade">Upgrade My Account to Host</button>
+          <button class="btn btn-primary" id="btn-host-login">Log in / Create Account</button>
         </div>
       </div>
 
@@ -386,7 +368,7 @@
         <div class="panel-card">
           <div class="panel-header">
             <h2>Incoming Booking Requests</h2>
-            <span class="muted-note">Approve pending requests, mark completed trips, or cancel reservations.</span>
+            <span class="muted-note">Approve requests, coordinate via 1-on-1 chat, verify renter license in person, and confirm handover.</span>
           </div>
           <div class="table-wrap">
             <table class="data-table">
@@ -394,9 +376,9 @@
                 <tr>
                   <th>Booking</th>
                   <th>Vehicle</th>
-                  <th>Renter</th>
+                  <th>Renter &amp; License</th>
                   <th>Dates</th>
-                  <th>Total</th>
+                  <th>Total &amp; Payment</th>
                   <th>Status</th>
                   <th>Actions</th>
                 </tr>
@@ -408,13 +390,124 @@
       </div>
     </section>
 
+    <!-- ==================== PROFILE & DRIVER'S LICENSE VIEW ==================== -->
+    <section id="view-profile" class="view container">
+      <div class="view-header">
+        <div>
+          <h1>Profile &amp; Driver's License</h1>
+          <p class="section-sub">Manage your unified EasyDrive account details and optional driver's license for faster bookings.</p>
+        </div>
+      </div>
+
+      <div id="profile-auth-guard" class="empty-state hidden">
+        <h3>Sign in to manage your profile</h3>
+        <p>Log in to update your profile settings and optionally upload your driver's license.</p>
+        <button class="btn btn-primary" id="btn-profile-login">Log in</button>
+      </div>
+
+      <div id="profile-content" class="hidden">
+        <!-- Required Hint Banner -->
+        <div class="hint-banner" id="profile-license-hint-banner">
+          <span class="hint-banner-icon" aria-hidden="true">🪪</span>
+          <div>
+            <strong>Faster Checkout Tip:</strong>
+            Upload your driver's license in your profile to save time during your next booking.
+          </div>
+        </div>
+
+        <div id="profile-feedback" class="alert hidden"></div>
+
+        <div class="profile-grid">
+          <div class="panel-card">
+            <div class="panel-header">
+              <h2>Account Details</h2>
+              <span class="status-badge status-ACTIVE" id="profile-role-badge">UNIFIED MEMBER</span>
+            </div>
+            <div class="profile-summary-box">
+              <div class="profile-avatar-lg" id="profile-avatar-lg">AK</div>
+              <div>
+                <h3 id="profile-display-name" style="margin:0 0 2px;">Anna Keller</h3>
+                <p id="profile-display-email" class="muted-note" style="margin:0;">anna.keller@example.ch</p>
+                <p class="muted-note" style="margin:6px 0 0;">
+                  You can both <strong>rent cars</strong> and <strong>list your own vehicles</strong> with this account.
+                </p>
+              </div>
+            </div>
+
+            <form id="profile-form" class="stacked-form" style="margin-top:18px;">
+              <div class="field-group">
+                <label for="profile-name-input">Full Name</label>
+                <input type="text" id="profile-name-input" required minlength="2" maxlength="100" />
+              </div>
+
+              <hr class="section-divider" />
+
+              <div class="panel-header" style="margin-bottom:4px;">
+                <h3 style="margin:0; font-size:1rem;">Driver's License (Optional)</h3>
+                <span class="status-badge" id="profile-dl-status-badge">NOT ADDED</span>
+              </div>
+              <p class="muted-note" style="margin:0 0 8px;">
+                Adding your driver's license here is optional. If omitted, you will simply be asked to provide it during checkout.
+              </p>
+
+              <div class="field-group">
+                <label for="profile-dl-number">Driver's License Number (optional)</label>
+                <input
+                  type="text"
+                  id="profile-dl-number"
+                  maxlength="80"
+                  placeholder="e.g., CH-BS-847291"
+                />
+              </div>
+
+              <div class="field-group">
+                <label for="profile-dl-file">Driver's License Photo (optional, image upload)</label>
+                <input type="file" id="profile-dl-file" accept="image/*" />
+                <span class="muted-note">Accepted in-browser image upload (JPG/PNG). Displayed to the host during manual in-person handover.</span>
+              </div>
+
+              <div id="profile-dl-preview-wrap" class="license-preview-box hidden">
+                <img id="profile-dl-preview-img" alt="Uploaded driver's license preview" />
+                <button type="button" class="btn btn-danger-outline btn-sm" id="btn-profile-clear-dl-img">Remove Photo</button>
+              </div>
+
+              <div class="profile-form-actions">
+                <button type="submit" class="btn btn-primary" id="btn-save-profile">Save Profile Settings</button>
+                <button type="button" class="btn btn-outline" id="btn-clear-profile-license">Clear Driver's License</button>
+              </div>
+            </form>
+          </div>
+
+          <div class="panel-card">
+            <div class="panel-header">
+              <h2>How EasyDrive Works</h2>
+            </div>
+            <ul class="info-checklist">
+              <li>
+                <strong>1. Unified Account:</strong> Rent vehicles in <em>Explore</em> and publish your own cars anytime in <em>Host Dashboard</em>.
+              </li>
+              <li>
+                <strong>2. Optional Profile License:</strong> Save your license once here, or enter it during mock checkout when booking a car.
+              </li>
+              <li>
+                <strong>3. Direct 1-on-1 Chat:</strong> Once a booking is requested or confirmed, coordinate pickup time &amp; location in the booking chat (no push notifications, SMS, or emails).
+              </li>
+              <li>
+                <strong>4. Manual In-Person Handover:</strong> Meet in person — the host checks your physical driver's license, both parties upload check-in/check-out photos (condition &amp; mileage), and both confirm the handover right in the browser.
+              </li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
     <!-- ==================== ADMIN DASHBOARD VIEW ==================== -->
     <section id="view-admin" class="view container">
       <div class="view-header">
         <div>
           <span class="admin-eyebrow">Protected Platform Control</span>
           <h1>Admin Dashboard</h1>
-          <p class="section-sub">Platform KPIs, user role governance, fleet moderation, and booking oversight.</p>
+          <p class="section-sub">Platform KPIs, unified user governance, fleet moderation, and booking oversight.</p>
         </div>
         <div class="header-action-group">
           <button class="btn btn-outline" id="btn-admin-refresh">Refresh Data</button>
@@ -441,7 +534,7 @@
         <div class="panel-card admin-panel active" id="admin-panel-users">
           <div class="panel-header">
             <h2>Platform Users</h2>
-            <span class="muted-note">Assign roles (renter, owner, admin) or activate/deactivate accounts.</span>
+            <span class="muted-note">Unified accounts (user) can both rent and host; assign admin privileges or activate/deactivate accounts.</span>
           </div>
           <div class="table-wrap">
             <table class="data-table">
@@ -450,6 +543,7 @@
                   <th>ID</th>
                   <th>Name &amp; Email</th>
                   <th>Role</th>
+                  <th>Driver's License</th>
                   <th>Activity</th>
                   <th>Status</th>
                   <th>Action</th>
@@ -509,7 +603,7 @@
                   <th>Renter</th>
                   <th>Host</th>
                   <th>Dates &amp; Days</th>
-                  <th>Total</th>
+                  <th>Total &amp; Payment</th>
                   <th>Status</th>
                   <th>Actions</th>
                 </tr>
@@ -524,7 +618,7 @@
 
   <footer class="footer">
     <div class="container footer-inner">
-      <span>&copy; 2026 EasyDrive Switzerland — Peer-to-Peer &amp; Local Car Sharing</span>
+      <span>&copy; 2026 EasyDrive Switzerland — Peer-to-Peer Web Car Sharing (In-Person Handover)</span>
       <div class="footer-links">
         <a href="/docs" target="_blank" rel="noopener">Swagger API Docs</a>
         <a href="/api/v1/health" target="_blank" rel="noopener">API Health</a>
@@ -532,7 +626,7 @@
     </div>
   </footer>
 
-  <!-- ==================== VEHICLE DETAIL & BOOKING <dialog> ==================== -->
+  <!-- ==================== VEHICLE DETAIL & MOCK CHECKOUT <dialog> ==================== -->
   <dialog id="booking-dialog" class="modal modal-lg">
     <div class="modal-header">
       <div>
@@ -553,43 +647,259 @@
       </div>
 
       <div class="booking-form-panel">
-        <h3>Request Booking</h3>
-        <div id="bd-feedback" class="alert hidden"></div>
-        <form id="booking-form" class="stacked-form">
-          <input type="hidden" id="bd-vehicle-id" />
-          <div class="field-row-2">
-            <div class="field-group">
-              <label for="bd-start-date">Pick-up Date</label>
-              <input type="date" id="bd-start-date" required />
+        <!-- Checkout Form Container -->
+        <div id="bd-checkout-form-wrap">
+          <h3>Booking &amp; Mock Checkout</h3>
+          <div id="bd-feedback" class="alert hidden"></div>
+          <form id="booking-form" class="stacked-form">
+            <input type="hidden" id="bd-vehicle-id" />
+            <div class="field-row-2">
+              <div class="field-group">
+                <label for="bd-start-date">Pick-up Date</label>
+                <input type="date" id="bd-start-date" required />
+              </div>
+              <div class="field-group">
+                <label for="bd-end-date">Return Date</label>
+                <input type="date" id="bd-end-date" required />
+              </div>
             </div>
             <div class="field-group">
-              <label for="bd-end-date">Return Date</label>
-              <input type="date" id="bd-end-date" required />
+              <label for="bd-notes">Trip Notes (optional)</label>
+              <textarea id="bd-notes" rows="2" maxlength="500" placeholder="e.g., Weekend trip to the Alps, pick-up at 09:00."></textarea>
             </div>
+
+            <div class="price-breakdown" id="bd-price-box">
+              <div class="price-row">
+                <span id="bd-price-formula">Select valid dates to calculate total</span>
+                <strong id="bd-price-subtotal">—</strong>
+              </div>
+              <div class="price-row price-total">
+                <span>Total Due (server-verified)</span>
+                <strong id="bd-price-total">CHF 0.00</strong>
+              </div>
+            </div>
+
+            <div id="bd-overlap-warning" class="alert alert-warning hidden"></div>
+
+            <!-- Driver's License Checkout Section -->
+            <div class="checkout-section-box" id="bd-license-section">
+              <div class="checkout-section-title">
+                <span>1. Driver's License</span>
+                <span class="status-badge" id="bd-license-status-badge">REQUIRED</span>
+              </div>
+
+              <!-- Exact Required Hint Banner -->
+              <div class="hint-banner hint-banner-compact" id="checkout-license-hint-banner">
+                <span class="hint-banner-icon" aria-hidden="true">🪪</span>
+                <span>Upload your driver's license in your profile to save time during your next booking.</span>
+              </div>
+
+              <!-- Shown when user already has license in profile -->
+              <div id="bd-license-saved-box" class="license-saved-pill hidden">
+                <div>
+                  <strong>Saved in your profile:</strong>
+                  <span id="bd-license-saved-text"></span>
+                </div>
+                <img id="bd-license-saved-thumb" class="license-mini-thumb hidden" alt="Saved license thumbnail" />
+              </div>
+
+              <!-- Shown when user does NOT have license in profile -->
+              <div id="bd-license-required-fields" class="stacked-form">
+                <div class="field-group">
+                  <label for="bd-dl-number">Driver's License Number *</label>
+                  <input
+                    type="text"
+                    id="bd-dl-number"
+                    maxlength="80"
+                    placeholder="e.g., CH-ZH-123456"
+                  />
+                </div>
+                <div class="field-group">
+                  <label for="bd-dl-file">Driver's License Photo (optional upload)</label>
+                  <input type="file" id="bd-dl-file" accept="image/*" />
+                </div>
+                <div class="checkout-license-footer">
+                  <label class="checkbox-label">
+                    <input type="checkbox" id="bd-dl-save-profile" checked />
+                    <span>Save to my profile for future bookings</span>
+                  </label>
+                  <button type="button" class="link-btn" id="btn-checkout-goto-profile">Open Profile &rarr;</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Dummy / Mock Payment Section -->
+            <div class="checkout-section-box" id="bd-payment-section">
+              <div class="checkout-section-title">
+                <span>2. Credit Card Payment (Demo / Mock)</span>
+                <span class="spec-pill">No Real Gateway</span>
+              </div>
+              <p class="muted-note" style="margin:0 0 8px;">
+                Simple mock checkout: entered card details are stored as text in the database without processing any real payment.
+              </p>
+              <div class="field-group">
+                <label for="bd-cc-name">Cardholder Name *</label>
+                <input type="text" id="bd-cc-name" required maxlength="120" placeholder="Anna Keller" />
+              </div>
+              <div class="field-group">
+                <label for="bd-cc-number">Credit Card Number *</label>
+                <input type="text" id="bd-cc-number" required maxlength="60" placeholder="4242 4242 4242 4242" />
+              </div>
+              <div class="field-row-2">
+                <div class="field-group">
+                  <label for="bd-cc-expiry">Expiry Date *</label>
+                  <input type="text" id="bd-cc-expiry" required maxlength="20" placeholder="12/28" />
+                </div>
+                <div class="field-group">
+                  <label for="bd-cc-cvc">CVC *</label>
+                  <input type="text" id="bd-cc-cvc" required maxlength="10" placeholder="123" />
+                </div>
+              </div>
+            </div>
+
+            <button type="submit" class="btn btn-primary btn-block btn-lg" id="bd-submit-btn">
+              Confirm &amp; Pay
+            </button>
+          </form>
+        </div>
+
+        <!-- Payment Success Screen -->
+        <div id="bd-payment-success" class="payment-success-screen hidden">
+          <div class="success-check-circle" aria-hidden="true">✓</div>
+          <h3>Thank you for your payment!</h3>
+          <p class="success-subtitle">Vielen Dank für die Zahlung — your booking request has been saved.</p>
+          <div id="bd-success-summary" class="success-summary-card"></div>
+          <div class="success-actions">
+            <button type="button" class="btn btn-primary btn-block" id="btn-success-open-chat">
+              Open 1-on-1 Chat with Host
+            </button>
+            <button type="button" class="btn btn-outline btn-block" id="btn-success-view-bookings">
+              Go to My Bookings
+            </button>
+            <button type="button" class="btn btn-ghost btn-block" id="btn-success-close">
+              Close
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- ==================== 1-ON-1 BOOKING CHAT <dialog> ==================== -->
+  <dialog id="chat-dialog" class="modal modal-md">
+    <div class="modal-header">
+      <div>
+        <h2 id="chat-title">Booking Chat</h2>
+        <p id="chat-subtitle" class="modal-subtitle"></p>
+      </div>
+      <div class="header-action-group">
+        <button type="button" class="btn btn-outline btn-sm" id="btn-chat-refresh">Refresh</button>
+        <button type="button" class="icon-close" data-close-dialog="chat-dialog" aria-label="Close">&times;</button>
+      </div>
+    </div>
+    <div class="modal-body chat-modal-body">
+      <div id="chat-feedback" class="alert hidden"></div>
+      <div id="chat-messages-list" class="chat-messages-list"></div>
+      <form id="chat-form" class="chat-input-form">
+        <input type="hidden" id="chat-booking-id" />
+        <input
+          type="text"
+          id="chat-input"
+          required
+          maxlength="1000"
+          placeholder="Write a message to discuss handover time &amp; location..."
+          autocomplete="off"
+        />
+        <button type="submit" class="btn btn-primary" id="chat-send-btn">Send</button>
+      </form>
+      <p class="muted-note chat-footnote">
+        Basic shared 1-on-1 text chat between renter and host. No push notifications, automated emails, or SMS are sent.
+      </p>
+    </div>
+  </dialog>
+
+  <!-- ==================== MANUAL HANDOVER PROTOCOL <dialog> ==================== -->
+  <dialog id="handover-dialog" class="modal modal-lg">
+    <div class="modal-header">
+      <div>
+        <h2 id="ho-title">Manual In-Person Handover Protocol</h2>
+        <p id="ho-subtitle" class="modal-subtitle"></p>
+      </div>
+      <button type="button" class="icon-close" data-close-dialog="handover-dialog" aria-label="Close">&times;</button>
+    </div>
+    <div class="modal-body">
+      <div class="hint-banner" style="margin-bottom:14px;">
+        <span class="hint-banner-icon" aria-hidden="true">🤝</span>
+        <div>
+          <strong>In-Person Web Handover:</strong> Meet in person for key exchange. The host manually checks the renter's physical driver's license, both parties upload check-in/check-out photos (condition &amp; mileage), and both confirm the handover.
+        </div>
+      </div>
+
+      <div id="ho-feedback" class="alert hidden"></div>
+
+      <!-- Check-in / Check-out Phase Tabs -->
+      <div class="auth-tabs" id="ho-phase-tabs">
+        <button type="button" class="auth-tab active" data-ho-phase="CHECK_IN" id="ho-tab-checkin">
+          Check-in (Pick-up)
+        </button>
+        <button type="button" class="auth-tab" data-ho-phase="CHECK_OUT" id="ho-tab-checkout">
+          Check-out (Return)
+        </button>
+      </div>
+
+      <!-- Renter License Verification Box -->
+      <div class="handover-license-card" id="ho-license-card">
+        <div class="handover-license-info">
+          <span class="kpi-label">Renter Driver's License on File</span>
+          <strong id="ho-renter-license-text">—</strong>
+          <img id="ho-renter-license-img" class="license-mini-thumb hidden" alt="Renter driver's license" />
+        </div>
+        <label class="checkbox-label handover-license-check" id="ho-license-check-label">
+          <input type="checkbox" id="ho-license-checked" />
+          <span>Host confirms manual in-person inspection of renter's physical driver's license</span>
+        </label>
+      </div>
+
+      <!-- Dual Party Confirmation Banner -->
+      <div class="handover-confirm-status-grid" id="ho-confirm-status"></div>
+
+      <!-- Handover Form -->
+      <form id="handover-form" class="stacked-form" style="margin-top:14px;">
+        <input type="hidden" id="ho-booking-id" />
+        <div class="field-row-2">
+          <div class="field-group">
+            <label for="ho-mileage">Odometer / Mileage (km)</label>
+            <input type="number" id="ho-mileage" min="0" max="2000000" placeholder="e.g., 42850" />
           </div>
           <div class="field-group">
-            <label for="bd-notes">Trip Notes (optional)</label>
-            <textarea id="bd-notes" rows="3" maxlength="500" placeholder="e.g., Weekend trip to the Alps, pick-up at 09:00."></textarea>
+            <label for="ho-photo-label">New Photo Label (optional)</label>
+            <input type="text" id="ho-photo-label" maxlength="120" placeholder="e.g., Odometer, Front Bumper, Interior" />
           </div>
+        </div>
 
-          <div class="price-breakdown" id="bd-price-box">
-            <div class="price-row">
-              <span id="bd-price-formula">Select valid dates to calculate total</span>
-              <strong id="bd-price-subtotal">—</strong>
-            </div>
-            <div class="price-row price-total">
-              <span>Estimated Total (server-verified)</span>
-              <strong id="bd-price-total">CHF 0.00</strong>
-            </div>
+        <div class="field-group">
+          <label for="ho-notes">Vehicle Condition Notes (scratches, fuel/battery level, cleanliness)</label>
+          <textarea id="ho-notes" rows="2" maxlength="1000" placeholder="e.g., 95% battery, clean interior, minor scuff on rear right rim."></textarea>
+        </div>
+
+        <div class="field-group">
+          <label for="ho-photo-file">Upload Check-in / Check-out Photo (condition, mileage)</label>
+          <div class="photo-upload-row">
+            <input type="file" id="ho-photo-file" accept="image/*" />
+            <button type="button" class="btn btn-outline btn-sm" id="btn-ho-add-photo">+ Upload Photo</button>
           </div>
+        </div>
 
-          <div id="bd-overlap-warning" class="alert alert-warning hidden"></div>
+        <div class="handover-photos-section">
+          <h4 style="margin:0 0 8px; font-size:0.86rem;">Uploaded Handover Photos</h4>
+          <div id="ho-photos-grid" class="handover-photos-grid"></div>
+        </div>
 
-          <button type="submit" class="btn btn-primary btn-block btn-lg" id="bd-submit-btn">
-            Submit Booking Request
-          </button>
-        </form>
-      </div>
+        <div class="modal-footer-actions handover-footer-actions">
+          <button type="submit" class="btn btn-outline" id="btn-ho-save">Save Draft</button>
+          <button type="button" class="btn btn-success" id="btn-ho-confirm">Confirm Handover</button>
+        </div>
+      </form>
     </div>
   </dialog>
 
@@ -620,16 +930,16 @@
         <button type="submit" class="btn btn-primary btn-block btn-lg">Log in</button>
 
         <div class="demo-credentials-box">
-          <p class="demo-box-title">Quick Demo Sign-In</p>
+          <p class="demo-box-title">Quick Demo Sign-In (Unified Accounts)</p>
           <div class="demo-chip-grid">
             <button type="button" class="demo-chip" data-demo-email="anna.keller@example.ch">
-              <strong>Anna Keller</strong><span>Renter · renter123</span>
+              <strong>Anna Keller</strong><span>User · No License · renter123</span>
             </button>
             <button type="button" class="demo-chip" data-demo-email="lukas.meier@example.ch">
-              <strong>Lukas Meier</strong><span>Owner · owner123</span>
+              <strong>Lukas Meier</strong><span>User · Licensed · owner123</span>
             </button>
             <button type="button" class="demo-chip" data-demo-email="elena.rossi@example.ch">
-              <strong>Elena Rossi</strong><span>Owner · owner123</span>
+              <strong>Elena Rossi</strong><span>User · Licensed · owner123</span>
             </button>
             <button type="button" class="demo-chip demo-chip-admin" data-demo-email="admin@easydrive.ch">
               <strong>Admin User</strong><span>Admin · admin123</span>
@@ -638,8 +948,12 @@
         </div>
       </form>
 
-      <!-- Register Form -->
+      <!-- Unified Register Form -->
       <form id="register-form" class="stacked-form hidden">
+        <div class="hint-banner hint-banner-compact">
+          <span class="hint-banner-icon" aria-hidden="true">🚗</span>
+          <span>One unified account — rent cars and list your own vehicles anytime.</span>
+        </div>
         <div class="field-group">
           <label for="reg-name">Full Name</label>
           <input type="text" id="reg-name" required minlength="2" placeholder="Sophie Brunner" />
@@ -653,11 +967,8 @@
           <input type="password" id="reg-password" required minlength="6" placeholder="Create a secure password" />
         </div>
         <div class="field-group">
-          <label for="reg-role">Account Role</label>
-          <select id="reg-role">
-            <option value="renter">Renter — Search and book cars</option>
-            <option value="owner">Host / Owner — List vehicles and also rent cars</option>
-          </select>
+          <label for="reg-dl-number">Driver's License Number (optional)</label>
+          <input type="text" id="reg-dl-number" maxlength="80" placeholder="Optional — can be added later in Profile or Checkout" />
         </div>
         <button type="submit" class="btn btn-primary btn-block btn-lg">Create Account</button>
       </form>

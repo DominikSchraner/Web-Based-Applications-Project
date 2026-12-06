@@ -9,6 +9,13 @@
     "total_price_chf": 190.00,
     "status": "CONFIRMED",
     "notes": "Business trip to Zurich.",
+    "drivers_license_number": "CH-BS-420199",
+    "drivers_license_image": null,
+    "payment_cardholder": "Anna Keller",
+    "payment_card_number": "4242 4242 4242 4242",
+    "payment_expiry": "08/29",
+    "payment_cvc": "123",
+    "payment_status": "PAID",
     "created_at": "2026-11-10T09:15:00Z"
   },
   {
@@ -21,6 +28,13 @@
     "total_price_chf": 150.00,
     "status": "CONFIRMED",
     "notes": "Moving small boxes in Basel.",
+    "drivers_license_number": "CH-BL-480312",
+    "drivers_license_image": null,
+    "payment_cardholder": "Marc Weber",
+    "payment_card_number": "5500 1111 2222 3333",
+    "payment_expiry": "11/28",
+    "payment_cvc": "456",
+    "payment_status": "PAID",
     "created_at": "2026-11-12T16:40:00Z"
   },
   {
@@ -33,6 +47,13 @@
     "total_price_chf": 225.00,
     "status": "PENDING",
     "notes": "Weekend drive around Lake Como.",
+    "drivers_license_number": "CH-BS-420199",
+    "drivers_license_image": null,
+    "payment_cardholder": "Anna Keller",
+    "payment_card_number": "4242 4242 4242 4242",
+    "payment_expiry": "08/29",
+    "payment_cvc": "123",
+    "payment_status": "PAID",
     "created_at": "2026-11-18T11:20:00Z"
   },
   {
@@ -45,6 +66,13 @@
     "total_price_chf": 116.00,
     "status": "COMPLETED",
     "notes": "Weekend visit to Munich.",
+    "drivers_license_number": "CH-BL-480312",
+    "drivers_license_image": null,
+    "payment_cardholder": "Marc Weber",
+    "payment_card_number": "5500 1111 2222 3333",
+    "payment_expiry": "11/28",
+    "payment_cvc": "456",
+    "payment_status": "PAID",
     "created_at": "2026-10-01T14:05:00Z"
   }
 ]

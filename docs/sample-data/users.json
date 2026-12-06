@@ -4,34 +4,44 @@
     "name": "Admin User",
     "email": "admin@easydrive.ch",
     "role": "admin",
-    "is_active": true
+    "is_active": true,
+    "drivers_license_number": "CH-ADM-000001",
+    "drivers_license_image": null
   },
   {
     "user_id": 12,
     "name": "Lukas Meier",
     "email": "lukas.meier@example.ch",
-    "role": "owner",
-    "is_active": true
+    "role": "user",
+    "is_active": true,
+    "drivers_license_number": "CH-BS-847291",
+    "drivers_license_image": null
   },
   {
     "user_id": 15,
     "name": "Elena Rossi",
     "email": "elena.rossi@example.ch",
-    "role": "owner",
-    "is_active": true
+    "role": "user",
+    "is_active": true,
+    "drivers_license_number": "CH-ZH-592014",
+    "drivers_license_image": null
   },
   {
     "user_id": 42,
     "name": "Anna Keller",
     "email": "anna.keller@example.ch",
-    "role": "renter",
-    "is_active": true
+    "role": "user",
+    "is_active": true,
+    "drivers_license_number": null,
+    "drivers_license_image": null
   },
   {
     "user_id": 48,
     "name": "Marc Weber",
     "email": "marc.weber@example.ch",
-    "role": "renter",
-    "is_active": true
+    "role": "user",
+    "is_active": true,
+    "drivers_license_number": null,
+    "drivers_license_image": null
   }
 ]

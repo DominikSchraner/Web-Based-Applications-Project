@@ -22,24 +22,35 @@ Private owners and local hosts can publish and manage their vehicles, renters ca
 
 ## Key Features
 
-### 1. Authentication, Sessions & Roles (`renter`, `owner`, `admin`)
-- **Secure Password Hashing:** Uses Python standard-library `hashlib.pbkdf2_hmac("sha256", ...)` with per-user random salt and constant-time verification in [`app/auth.py`](app/auth.py) (zero extra system dependencies).
+### 1. Unified User Accounts (`user` & `admin`)
+- **No Renter/Host Separation:** Every registered user (`role: "user"`) can both rent vehicles and immediately list/manage their own cars in the Host Dashboard without any account upgrade step.
+- **Secure Password Hashing:** Uses Python standard-library `hashlib.pbkdf2_hmac("sha256", ...)` with per-user random salt and constant-time verification in [`app/auth.py`](app/auth.py).
 - **Dual Session Support:** Issues persistent SQLite sessions delivered via both an **HttpOnly session cookie (`easydrive_session`)** and a **Bearer token (`Authorization: Bearer <token>`)**.
-- **Registration & Login:** Full sign-up (`renter` or `owner`), sign-in, logout, profile lookup (`/api/v1/auth/me`), and one-click renter-to-host upgrade (`/api/v1/auth/become-host`).
-- **Quick Demo Switcher:** A navbar role selector lets reviewers switch instantaneously between Guest, Renter, Owner, and Admin accounts using real `/api/v1/auth/login` calls.
+- **Quick Demo Switcher:** A navbar switcher lets reviewers test unified accounts (with and without saved driver's licenses) as well as the Admin account.
 
-### 2. Renter & Host Rental Workflow
-- **Multi-Filter Vehicle Discovery (`GET /api/v1/vehicles`):** Filter by city (`location`), date range (`start_date`, `end_date` with automatic overlap exclusion), `category`, `fuel_type`, `transmission`, `min_seats`, `max_daily_rate`, and free-text keyword (`q`). Displays daily CHF rate and computed total trip price directly on vehicle cards.
-- **Vehicle Detail & Booking `<dialog>`:** Shows full vehicle specifications, live booked/unavailable date ranges (`GET /api/v1/vehicles/{vehicle_id}/availability`), live CHF price calculation (`days × CHF/day`), conflict previews, and inline handling of `201 Created`, `409 Conflict`, `422 Unprocessable Entity`, and `400 Bad Request`.
-- **My Bookings (Renter View):** Displays KPIs, status filters (`PENDING`, `CONFIRMED`, `COMPLETED`, `CANCELLED`), trip details, and self-service cancellation.
-- **Host Dashboard (Owner / Admin View):** Create new vehicle listings (`POST /api/v1/vehicles`), edit rates/details or toggle active status (`PUT /api/v1/vehicles/{vehicle_id}`), delete listings subject to Rule 5 (`DELETE /api/v1/vehicles/{vehicle_id}`), and approve (`CONFIRMED`), decline/cancel (`CANCELLED`), or complete (`COMPLETED`) incoming bookings (`PATCH /api/v1/bookings/{booking_id}`).
+### 2. Driver's License & Profile Settings (`PATCH /api/v1/auth/me`)
+- **Optional in Profile:** Users can optionally store their driver's license number and upload a license photo inside the **Profile** view.
+- **Required at Checkout When Missing:** If no driver's license is saved in the user's profile, checkout requires providing it (with an option to save it to the profile for future bookings).
+- **Clear UI Hint Banner:** Both the Profile view and Checkout modal display: *"Upload your driver's license in your profile to save time during your next booking."*
 
-### 3. Protected Admin Dashboard (`role == "admin"` only)
-All `/api/v1/admin/*` routes enforce `401 Unauthorized` for unauthenticated requests and `403 Forbidden` (`ADMIN_REQUIRED`) for non-admin roles:
-- **Platform KPIs (`GET /api/v1/admin/stats`):** Total & active users (by role), vehicles (active/inactive), bookings (by status), confirmed CHF revenue, and total platform CHF volume.
-- **User Management (`GET /api/v1/admin/users`, `PATCH /api/v1/admin/users/{user_id}`):** View all users, change roles (`renter`, `owner`, `admin`), and activate/deactivate accounts (with self-lockout protection).
-- **Vehicle Moderation (`GET /api/v1/admin/vehicles`, `PATCH` / `DELETE /api/v1/admin/vehicles/{vehicle_id}`):** Platform-wide visibility toggles and Rule-5-protected vehicle deletion.
-- **Booking Oversight (`GET /api/v1/admin/bookings`, `PATCH /api/v1/admin/bookings/{booking_id}`):** View all platform bookings with status filter and direct status updates.
+### 3. Dummy Payment System (Mock Checkout)
+- **No Real Payment Gateways:** Zero Stripe/PayPal integrations. Checkout provides simple text input fields for Credit Card details (Cardholder, Card Number, Expiry, CVC).
+- **Direct Database Storage:** Entered card strings are saved directly into the SQLite `bookings` table without processing any real payment.
+- **Payment Success Screen:** Submitting checkout triggers a confirmation screen & alert stating **"Thank you for your payment!"** (*Vielen Dank für die Zahlung*) with direct access to 1-on-1 booking chat.
+
+### 4. Search, Listing & 1-on-1 Booking Chat (No Push Notifications)
+- **Multi-Filter Vehicle Discovery (`GET /api/v1/vehicles`):** Filter by city, date range (automatic overlap exclusion), category, fuel type, transmission, seats, max daily rate, and keyword.
+- **1-on-1 Text Chat (`GET`/`POST /api/v1/bookings/{id}/messages`):** Shared text chat between renter and host once a booking is requested or confirmed to coordinate in-person handover details. No automated push notifications, emails, or SMS.
+
+### 5. Web-Based Manual In-Person Handover Protocol (`GET`/`PUT /api/v1/bookings/{id}/handover`)
+- **Browser-Only & In-Person:** No native mobile app features. Handover happens in person and the host manually inspects the renter's physical driver's license.
+- **Check-in & Check-out Form:** Both renter and host can enter mileage (km), condition notes, upload condition/mileage photos from the browser, and click **Confirm Handover** for dual-party confirmation.
+
+### 6. Protected Admin Dashboard (`role == "admin"` only)
+All `/api/v1/admin/*` routes enforce `401 Unauthorized` for unauthenticated requests and `403 Forbidden` (`ADMIN_REQUIRED`) for non-admin users:
+- **Platform KPIs (`GET /api/v1/admin/stats`):** Total & active users, vehicles (active/inactive), bookings (by status), confirmed CHF revenue, and total platform CHF volume.
+- **User Management (`GET /api/v1/admin/users`, `PATCH /api/v1/admin/users/{user_id}`):** View all users, driver's license status, assign `user`/`admin` roles, and activate/deactivate accounts (with self-lockout protection).
+- **Vehicle Moderation & Booking Oversight:** Platform-wide visibility toggles, Rule-5-protected deletion, and booking status management.
 
 ---
 

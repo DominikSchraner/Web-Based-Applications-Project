@@ -1,7 +1,10 @@
-"""Business logic, authentication, role checks, and domain rules for EasyDrive."""
+"""Business logic, authentication, unified accounts, checkout, chat, and handover rules for EasyDrive."""
+
+from __future__ import annotations
 
 from datetime import date, datetime, timezone
 from pathlib import Path
+import secrets
 from typing import Any, Dict, List, Optional
 from fastapi import HTTPException, status
 
@@ -10,7 +13,10 @@ from app.models import (
     AdminUserUpdate,
     BookingCreate,
     BookingStatusUpdate,
+    HandoverUpdate,
     LoginRequest,
+    MessageCreate,
+    ProfileUpdate,
     RegisterRequest,
     VehicleCreate,
     VehicleUpdate,
@@ -22,19 +28,27 @@ from app.storage import (
     delete_session_token,
     delete_vehicle_row,
     get_booking_row,
+    get_handover_protocol_row,
     get_user_by_email,
     get_user_by_id,
     get_user_by_session_token,
     get_vehicle_row,
     insert_booking_row,
+    insert_message_row,
     insert_vehicle_row,
     list_bookings_rows,
+    list_messages_for_booking,
     list_users_with_stats,
     list_vehicles_rows,
     update_booking_status_row,
     update_user_record,
     update_vehicle_row,
+    upsert_handover_protocol_row,
 )
+
+
+def _utc_now_iso() -> str:
+    return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
 def dates_overlap(start_a: date, end_a: date, start_b: date, end_b: date) -> bool:
@@ -43,14 +57,14 @@ def dates_overlap(start_a: date, end_a: date, start_b: date, end_b: date) -> boo
 
 
 # ---------------------------------------------------------------------------
-# Authentication & User Services
+# Authentication & Unified User Profile Services
 # ---------------------------------------------------------------------------
 
 
 def register_user(
     payload: RegisterRequest, db_path: Path = DEFAULT_DB_PATH
 ) -> Dict[str, Any]:
-    """Register a new renter or owner account and issue a session token."""
+    """Register a unified EasyDrive user account (can both rent and list vehicles)."""
     existing = get_user_by_email(payload.email, db_path=db_path)
     if existing is not None:
         raise HTTPException(
@@ -65,9 +79,11 @@ def register_user(
     user = create_user_record(
         name=payload.name,
         email=payload.email,
-        role=payload.role,
+        role="user",
         password_hash=pw_hash,
         is_active=True,
+        drivers_license_number=payload.drivers_license_number,
+        drivers_license_image=payload.drivers_license_image,
         db_path=db_path,
     )
     token, created_at, expires_at = generate_session_token()
@@ -130,20 +146,37 @@ def list_users(db_path: Path = DEFAULT_DB_PATH) -> List[Dict[str, Any]]:
             "email": u["email"],
             "role": u["role"],
             "is_active": u["is_active"],
+            "drivers_license_number": u.get("drivers_license_number"),
+            "drivers_license_image": u.get("drivers_license_image"),
+            "has_drivers_license": u.get("has_drivers_license", False),
             "created_at": u.get("created_at"),
         }
         for u in list_users_with_stats(db_path=db_path)
     ]
 
 
+def update_my_profile(
+    current_user: Dict[str, Any],
+    payload: ProfileUpdate,
+    db_path: Path = DEFAULT_DB_PATH,
+) -> Dict[str, Any]:
+    """Update the authenticated user's profile name and optional driver's license fields."""
+    fields_set = payload.model_fields_set
+    updated = update_user_record(
+        user_id=current_user["user_id"],
+        name=payload.name if "name" in fields_set else None,
+        drivers_license_number=payload.drivers_license_number if "drivers_license_number" in fields_set else ...,
+        drivers_license_image=payload.drivers_license_image if "drivers_license_image" in fields_set else ...,
+        db_path=db_path,
+    )
+    assert updated is not None
+    return updated
+
+
 def upgrade_to_host(
     current_user: Dict[str, Any], db_path: Path = DEFAULT_DB_PATH
 ) -> Dict[str, Any]:
-    """Upgrade an authenticated renter account to the owner (host) role."""
-    if current_user["role"] == "renter":
-        updated = update_user_record(current_user["user_id"], role="owner", db_path=db_path)
-        assert updated is not None
-        return updated
+    """Backwards-compatible no-op: unified accounts can already rent and list vehicles."""
     return current_user
 
 
@@ -282,18 +315,10 @@ def create_vehicle(
     current_user: Optional[Dict[str, Any]] = None,
     db_path: Path = DEFAULT_DB_PATH,
 ) -> Dict[str, Any]:
-    """Create a new vehicle listing with role and ownership validation."""
+    """Create a new vehicle listing for any authenticated unified user (or admin)."""
     data = payload.model_dump()
 
     if current_user is not None:
-        if current_user["role"] not in ("owner", "admin"):
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail={
-                    "error": "HOST_ROLE_REQUIRED",
-                    "message": "Only vehicle owners or admins can list vehicles. Upgrade your account to Host first.",
-                },
-            )
         if current_user["role"] == "admin" and data.get("owner_id") is not None:
             resolved_owner_id = int(data["owner_id"])
         else:
@@ -312,7 +337,7 @@ def create_vehicle(
                 status_code=status.HTTP_401_UNAUTHORIZED,
                 detail={
                     "error": "AUTHENTICATION_REQUIRED",
-                    "message": "Please log in as an owner or provide owner_id.",
+                    "message": "Please log in to list a vehicle or provide owner_id.",
                 },
             )
         resolved_owner_id = int(data["owner_id"])
@@ -394,7 +419,7 @@ def delete_vehicle(
 
 
 # ---------------------------------------------------------------------------
-# Booking Services
+# Booking & Mock Checkout Services
 # ---------------------------------------------------------------------------
 
 
@@ -408,6 +433,8 @@ def create_booking(
     - Rule 1: No double-booking for overlapping PENDING or CONFIRMED bookings (409 Conflict)
     - Rule 3: Server-side total_price_chf calculation (rental_days * daily_rate_chf)
     - Rule 4: Self-booking restriction (owner cannot rent their own vehicle)
+    - Driver's license requirement: required at checkout if not already stored in user profile
+    - Mock payment persistence: stores inputted credit card strings directly without processing
     """
     if current_user is not None:
         if current_user["role"] == "admin" and payload.renter_id is not None:
@@ -480,6 +507,21 @@ def create_booking(
             },
         )
 
+    # Driver's License Check: optional in profile, mandatory during checkout if missing from profile
+    effective_dl_number = payload.drivers_license_number or renter.get("drivers_license_number")
+    effective_dl_image = payload.drivers_license_image or renter.get("drivers_license_image")
+    if not effective_dl_number and not effective_dl_image:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail={
+                "error": "DRIVERS_LICENSE_REQUIRED",
+                "message": (
+                    "Please provide your driver's license during checkout, or upload your driver's "
+                    "license in your profile to save time during your next booking."
+                ),
+            },
+        )
+
     # Rule 1: No Double-Booking check against PENDING or CONFIRMED bookings
     bookings = list_bookings_rows(db_path=db_path)
     for existing in bookings:
@@ -501,9 +543,27 @@ def create_booking(
                 },
             )
 
+    # Optionally save newly supplied checkout driver's license back to the user profile
+    if payload.save_license_to_profile and (payload.drivers_license_number or payload.drivers_license_image):
+        update_user_record(
+            user_id=resolved_renter_id,
+            drivers_license_number=effective_dl_number,
+            drivers_license_image=effective_dl_image,
+            db_path=db_path,
+        )
+
     # Rule 3: Server-Side Pricing Calculation
     rental_days = (payload.end_date - payload.start_date).days
     total_price_chf = round(rental_days * float(vehicle["daily_rate_chf"]), 2)
+
+    has_payment_input = any(
+        [
+            payload.payment_cardholder,
+            payload.payment_card_number,
+            payload.payment_expiry,
+            payload.payment_cvc,
+        ]
+    )
 
     new_booking: Dict[str, Any] = {
         "vehicle_id": payload.vehicle_id,
@@ -514,7 +574,14 @@ def create_booking(
         "total_price_chf": total_price_chf,
         "status": "PENDING",
         "notes": payload.notes,
-        "created_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "drivers_license_number": effective_dl_number,
+        "drivers_license_image": effective_dl_image,
+        "payment_cardholder": payload.payment_cardholder,
+        "payment_card_number": payload.payment_card_number,
+        "payment_expiry": payload.payment_expiry,
+        "payment_cvc": payload.payment_cvc,
+        "payment_status": "PAID" if has_payment_input else "UNPAID",
+        "created_at": _utc_now_iso(),
     }
     return insert_booking_row(new_booking, db_path=db_path)
 
@@ -618,6 +685,236 @@ def update_booking_status(
 
 
 # ---------------------------------------------------------------------------
+# 1-on-1 Booking Chat Services (No Push Notifications)
+# ---------------------------------------------------------------------------
+
+
+def _assert_booking_participant(booking: Dict[str, Any], current_user: Dict[str, Any]) -> str:
+    """Ensure the user is the booking renter, vehicle host, or admin; return party label."""
+    if current_user["user_id"] == booking["renter_id"]:
+        return "Renter"
+    if current_user["user_id"] == booking.get("owner_id"):
+        return "Host"
+    if current_user["role"] == "admin":
+        return "Admin"
+    raise HTTPException(
+        status_code=status.HTTP_403_FORBIDDEN,
+        detail={
+            "error": "BOOKING_PARTICIPANT_REQUIRED",
+            "message": "Only the renter and host of this booking can access its chat and handover protocol.",
+        },
+    )
+
+
+def _sender_party_label(booking: Dict[str, Any], sender_id: int) -> str:
+    if sender_id == booking["renter_id"]:
+        return "Renter"
+    if sender_id == booking.get("owner_id"):
+        return "Host"
+    return "Admin"
+
+
+def list_booking_messages(
+    booking_id: int,
+    current_user: Dict[str, Any],
+    db_path: Path = DEFAULT_DB_PATH,
+) -> List[Dict[str, Any]]:
+    """Return 1-on-1 chat history for a booking (renter, host, or admin only)."""
+    booking = get_booking_by_id(booking_id, db_path=db_path)
+    _assert_booking_participant(booking, current_user)
+    messages = list_messages_for_booking(booking_id, db_path=db_path)
+    for msg in messages:
+        msg["sender_party"] = _sender_party_label(booking, msg["sender_id"])
+    return messages
+
+
+def create_booking_message(
+    booking_id: int,
+    payload: MessageCreate,
+    current_user: Dict[str, Any],
+    db_path: Path = DEFAULT_DB_PATH,
+) -> Dict[str, Any]:
+    """Post a new 1-on-1 chat message between renter and host for a booking."""
+    booking = get_booking_by_id(booking_id, db_path=db_path)
+    party = _assert_booking_participant(booking, current_user)
+
+    if booking["status"] == "CANCELLED":
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail={
+                "error": "CHAT_CLOSED",
+                "message": "Cannot send new messages on a cancelled booking.",
+            },
+        )
+
+    created = insert_message_row(
+        booking_id=booking_id,
+        sender_id=current_user["user_id"],
+        content=payload.content,
+        created_at=_utc_now_iso(),
+        db_path=db_path,
+    )
+    created["sender_party"] = party
+    return created
+
+
+# ---------------------------------------------------------------------------
+# Manual In-Person Handover Protocol Services (Web-based)
+# ---------------------------------------------------------------------------
+
+
+def _empty_handover(booking_id: int, phase: str) -> Dict[str, Any]:
+    return {
+        "booking_id": booking_id,
+        "phase": phase,
+        "mileage_km": None,
+        "condition_notes": None,
+        "license_checked_by_host": False,
+        "photos": [],
+        "renter_confirmed": False,
+        "renter_confirmed_at": None,
+        "host_confirmed": False,
+        "host_confirmed_at": None,
+        "both_confirmed": False,
+        "updated_at": None,
+    }
+
+
+def get_booking_handover(
+    booking_id: int,
+    current_user: Dict[str, Any],
+    db_path: Path = DEFAULT_DB_PATH,
+) -> Dict[str, Any]:
+    """Return both check-in and check-out handover protocol states for a booking."""
+    booking = get_booking_by_id(booking_id, db_path=db_path)
+    _assert_booking_participant(booking, current_user)
+
+    renter = get_user_by_id(booking["renter_id"], db_path=db_path)
+    dl_number = booking.get("drivers_license_number") or (renter.get("drivers_license_number") if renter else None)
+    dl_image = booking.get("drivers_license_image") or (renter.get("drivers_license_image") if renter else None)
+
+    check_in = get_handover_protocol_row(booking_id, "CHECK_IN", db_path=db_path) or _empty_handover(
+        booking_id, "CHECK_IN"
+    )
+    check_out = get_handover_protocol_row(booking_id, "CHECK_OUT", db_path=db_path) or _empty_handover(
+        booking_id, "CHECK_OUT"
+    )
+
+    return {
+        "booking_id": booking["booking_id"],
+        "booking_status": booking["status"],
+        "vehicle_name": booking.get("vehicle_name"),
+        "renter_id": booking["renter_id"],
+        "renter_name": booking.get("renter_name"),
+        "owner_id": booking.get("owner_id"),
+        "owner_name": booking.get("owner_name"),
+        "renter_drivers_license_number": dl_number,
+        "renter_drivers_license_image": dl_image,
+        "check_in": check_in,
+        "check_out": check_out,
+    }
+
+
+def update_booking_handover(
+    booking_id: int,
+    phase_raw: str,
+    payload: HandoverUpdate,
+    current_user: Dict[str, Any],
+    db_path: Path = DEFAULT_DB_PATH,
+) -> Dict[str, Any]:
+    """Save mileage, condition notes, check-in/check-out photos, license check, and party confirmation."""
+    phase = phase_raw.strip().upper().replace("-", "_")
+    if phase not in ("CHECK_IN", "CHECK_OUT"):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail={
+                "error": "INVALID_HANDOVER_PHASE",
+                "message": "Handover phase must be 'CHECK_IN' or 'CHECK_OUT'.",
+            },
+        )
+
+    booking = get_booking_by_id(booking_id, db_path=db_path)
+    party = _assert_booking_participant(booking, current_user)
+
+    if booking["status"] == "CANCELLED":
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail={
+                "error": "HANDOVER_NOT_ALLOWED",
+                "message": "Handover protocol is not available for cancelled bookings.",
+            },
+        )
+
+    existing = get_handover_protocol_row(booking_id, phase, db_path=db_path) or _empty_handover(
+        booking_id, phase
+    )
+    fields_set = payload.model_fields_set
+    now = _utc_now_iso()
+
+    mileage_km = payload.mileage_km if "mileage_km" in fields_set else existing["mileage_km"]
+    condition_notes = (
+        (payload.condition_notes.strip() or None)
+        if "condition_notes" in fields_set and payload.condition_notes is not None
+        else (None if "condition_notes" in fields_set else existing["condition_notes"])
+    )
+
+    license_checked_by_host = existing["license_checked_by_host"]
+    if "license_checked_by_host" in fields_set and payload.license_checked_by_host is not None:
+        if party == "Renter" and payload.license_checked_by_host != existing["license_checked_by_host"]:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail={
+                    "error": "HOST_ONLY_LICENSE_CHECK",
+                    "message": "Only the host can confirm manual in-person inspection of the renter's driver's license.",
+                },
+            )
+        if party in ("Host", "Admin"):
+            license_checked_by_host = bool(payload.license_checked_by_host)
+
+    photos = list(existing["photos"])
+    for new_photo in payload.new_photos:
+        photos.append(
+            {
+                "photo_id": secrets.token_hex(6),
+                "label": new_photo.label.strip() or "Condition photo",
+                "image_data": new_photo.image_data,
+                "uploaded_by_id": current_user["user_id"],
+                "uploaded_by_name": current_user["name"],
+                "uploaded_by_party": party,
+                "created_at": now,
+            }
+        )
+
+    renter_confirmed = existing["renter_confirmed"]
+    renter_confirmed_at = existing["renter_confirmed_at"]
+    host_confirmed = existing["host_confirmed"]
+    host_confirmed_at = existing["host_confirmed_at"]
+
+    if payload.confirm:
+        if party == "Renter":
+            renter_confirmed = True
+            renter_confirmed_at = now
+        elif party in ("Host", "Admin"):
+            host_confirmed = True
+            host_confirmed_at = now
+
+    return upsert_handover_protocol_row(
+        booking_id=booking_id,
+        phase=phase,
+        mileage_km=mileage_km,
+        condition_notes=condition_notes,
+        license_checked_by_host=license_checked_by_host,
+        photos=photos,
+        renter_confirmed=renter_confirmed,
+        renter_confirmed_at=renter_confirmed_at,
+        host_confirmed=host_confirmed,
+        host_confirmed_at=host_confirmed_at,
+        updated_at=now,
+        db_path=db_path,
+    )
+
+
+# ---------------------------------------------------------------------------
 # Admin Services
 # ---------------------------------------------------------------------------
 
@@ -628,9 +925,9 @@ def get_admin_stats(db_path: Path = DEFAULT_DB_PATH) -> Dict[str, Any]:
     vehicles = list_vehicles_rows(db_path=db_path)
     bookings = list_bookings_rows(db_path=db_path)
 
-    users_by_role = {"renter": 0, "owner": 0, "admin": 0}
+    users_by_role = {"user": 0, "admin": 0}
     for u in users:
-        role = u["role"]
+        role = "admin" if u["role"] == "admin" else "user"
         users_by_role[role] = users_by_role.get(role, 0) + 1
 
     active_vehicles = sum(1 for v in vehicles if v["is_active"])

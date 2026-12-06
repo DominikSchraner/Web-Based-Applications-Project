@@ -1,5 +1,7 @@
 """Password hashing and session token helpers for EasyDrive authentication."""
 
+from __future__ import annotations
+
 from datetime import datetime, timedelta, timezone
 import hashlib
 import hmac

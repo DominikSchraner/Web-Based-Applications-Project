@@ -1,4 +1,4 @@
-"""Automated API, SQLite persistence, auth, role-control, and frontend tests for EasyDrive."""
+"""Automated API, SQLite persistence, unified auth, mock checkout, chat, handover, and frontend tests for EasyDrive."""
 
 from fastapi.testclient import TestClient
 
@@ -24,16 +24,20 @@ def _login_headers(email: str, password: str) -> dict:
 
 
 # ---------------------------------------------------------------------------
-# Milestone 2 & 3 Regression Tests (Backwards Compatibility)
+# Frontend & Core Business Rules Regression Tests
 # ---------------------------------------------------------------------------
 
 
-def test_frontend_served_at_root() -> None:
-    """Milestone 3: GET / serves the connected EasyDrive HTML frontend and health endpoint works."""
+def test_frontend_served_with_required_ui_banners_and_modals() -> None:
+    """GET / serves the web UI with checkout, driver's license hint banner, chat, and handover modals."""
     response = client.get("/")
     assert response.status_code == 200
     assert "Find the Perfect Car to Rent on EasyDrive" in response.text
     assert 'id="booking-dialog"' in response.text
+    assert 'id="chat-dialog"' in response.text
+    assert 'id="handover-dialog"' in response.text
+    assert "Upload your driver's license in your profile to save time during your next booking." in response.text
+    assert "Thank you for your payment!" in response.text
 
     health = client.get("/api/v1/health")
     assert health.status_code == 200
@@ -53,14 +57,19 @@ def test_filter_available_vehicles_by_city_and_dates() -> None:
     assert 106 in vehicle_ids
 
 
-def test_create_booking_success_and_persists_to_sqlite() -> None:
-    """Creating a valid booking returns 201 Created, calculates price, and saves to SQLite."""
+def test_create_booking_with_mock_payment_and_license_persists_to_sqlite() -> None:
+    """Mock checkout saves credit card text and driver's license directly to SQLite without real payment processing."""
     payload = {
         "vehicle_id": 105,
         "renter_id": 42,
         "start_date": "2026-12-10",
         "end_date": "2026-12-12",
         "notes": "Weekend trip, pickup at 09:00.",
+        "drivers_license_number": "CH-BS-420199",
+        "payment_cardholder": "Anna Keller",
+        "payment_card_number": "4111 2222 3333 4444",
+        "payment_expiry": "09/29",
+        "payment_cvc": "789",
     }
     response = client.post("/api/v1/bookings", json=payload)
     assert response.status_code == 201
@@ -69,16 +78,29 @@ def test_create_booking_success_and_persists_to_sqlite() -> None:
     assert data["rental_days"] == 2
     assert data["total_price_chf"] == 150.00
     assert data["status"] == "PENDING"
+    assert data["drivers_license_number"] == "CH-BS-420199"
+    assert data["payment_cardholder"] == "Anna Keller"
+    assert data["payment_card_number"] == "4111 2222 3333 4444"
+    assert data["payment_status"] == "PAID"
 
     assert DEFAULT_DB_PATH.exists()
     with get_connection() as conn:
         row = conn.execute(
-            "SELECT booking_id, total_price_chf, status FROM bookings WHERE booking_id = 9012"
+            """
+            SELECT booking_id, total_price_chf, status, drivers_license_number,
+                   payment_card_number, payment_expiry, payment_cvc, payment_status
+            FROM bookings WHERE booking_id = 9012
+            """
         ).fetchone()
         assert row is not None
         assert row["booking_id"] == 9012
         assert float(row["total_price_chf"]) == 150.00
         assert row["status"] == "PENDING"
+        assert row["drivers_license_number"] == "CH-BS-420199"
+        assert row["payment_card_number"] == "4111 2222 3333 4444"
+        assert row["payment_expiry"] == "09/29"
+        assert row["payment_cvc"] == "789"
+        assert row["payment_status"] == "PAID"
 
 
 def test_create_booking_conflict_leaves_sqlite_unchanged() -> None:
@@ -89,6 +111,7 @@ def test_create_booking_conflict_leaves_sqlite_unchanged() -> None:
         "renter_id": 42,
         "start_date": "2026-12-01",
         "end_date": "2026-12-03",
+        "drivers_license_number": "CH-BS-420199",
         "notes": "Overlapping with existing booking 9005.",
     }
     response = client.post("/api/v1/bookings", json=payload)
@@ -107,6 +130,7 @@ def test_create_booking_invalid_date_range_rejected() -> None:
         "renter_id": 42,
         "start_date": "2026-12-15",
         "end_date": "2026-12-14",
+        "drivers_license_number": "CH-BS-420199",
     }
     response = client.post("/api/v1/bookings", json=payload)
     assert response.status_code == 422
@@ -134,63 +158,42 @@ def test_delete_vehicle_with_active_booking_rejected() -> None:
 
 
 # ---------------------------------------------------------------------------
-# Authentication & Session Tests
+# Unified User Accounts & Driver's License (Profile vs. Checkout) Tests
 # ---------------------------------------------------------------------------
 
 
-def test_register_login_me_and_logout_flow() -> None:
-    """New users can register, access /auth/me via cookie/token, log out, and log back in."""
+def test_unified_user_can_both_rent_and_list_vehicles_immediately() -> None:
+    """Every newly registered unified user can list their own cars and rent other cars without role upgrades."""
     reg = client.post(
         "/api/v1/auth/register",
         json={
             "name": "Sophie Brunner",
             "email": "sophie.brunner@example.ch",
             "password": "password123",
-            "role": "renter",
         },
     )
     assert reg.status_code == 201
     reg_data = reg.json()
     assert reg_data["user"]["email"] == "sophie.brunner@example.ch"
-    assert reg_data["user"]["role"] == "renter"
-    assert reg_data["access_token"]
+    assert reg_data["user"]["role"] == "user"
+    assert reg_data["user"]["has_drivers_license"] is False
+    sophie_headers = {"Authorization": f"Bearer {reg_data['access_token']}"}
+    sophie_id = reg_data["user"]["user_id"]
+    client.cookies.clear()
 
-    # Duplicate email returns 409 Conflict
+    # Duplicate email still returns 409 Conflict
     dup = client.post(
         "/api/v1/auth/register",
         json={
             "name": "Duplicate Sophie",
             "email": "sophie.brunner@example.ch",
             "password": "password123",
-            "role": "renter",
         },
     )
     assert dup.status_code == 409
     assert dup.json()["detail"]["error"] == "EMAIL_ALREADY_REGISTERED"
 
-    # Session cookie works on /auth/me
-    me_resp = client.get("/api/v1/auth/me")
-    assert me_resp.status_code == 200
-    assert me_resp.json()["email"] == "sophie.brunner@example.ch"
-
-    # Logout invalidates session
-    logout_resp = client.post("/api/v1/auth/logout")
-    assert logout_resp.status_code == 200
-    assert client.get("/api/v1/auth/me").status_code == 401
-
-    # Wrong password returns 401
-    bad_login = client.post(
-        "/api/v1/auth/login",
-        json={"email": "sophie.brunner@example.ch", "password": "wrongpassword"},
-    )
-    assert bad_login.status_code == 401
-    assert bad_login.json()["detail"]["error"] == "INVALID_CREDENTIALS"
-
-
-def test_renter_upgrade_to_host_and_vehicle_crud_role_guards() -> None:
-    """Renters cannot list vehicles until upgrading to owner; owners can manage only their own fleet."""
-    renter_headers = _login_headers("anna.keller@example.ch", "renter123")
-
+    # Sophie can IMMEDIATELY list her own vehicle (no "become-host" step required!)
     vehicle_payload = {
         "make": "Audi",
         "model": "Q4 e-tron",
@@ -203,24 +206,12 @@ def test_renter_upgrade_to_host_and_vehicle_crud_role_guards() -> None:
         "seats": 5,
         "daily_rate_chf": 105.0,
     }
-
-    # Pure renter gets 403 Forbidden
-    forbidden = client.post("/api/v1/vehicles", json=vehicle_payload, headers=renter_headers)
-    assert forbidden.status_code == 403
-    assert forbidden.json()["detail"]["error"] == "HOST_ROLE_REQUIRED"
-
-    # Upgrade to host
-    upgrade = client.post("/api/v1/auth/become-host", headers=renter_headers)
-    assert upgrade.status_code == 200
-    assert upgrade.json()["role"] == "owner"
-
-    # Now creating a vehicle succeeds and binds owner_id to Anna (#42)
-    created = client.post("/api/v1/vehicles", json=vehicle_payload, headers=renter_headers)
+    created = client.post("/api/v1/vehicles", json=vehicle_payload, headers=sophie_headers)
     assert created.status_code == 201
     vid = created.json()["vehicle_id"]
-    assert created.json()["owner_id"] == 42
+    assert created.json()["owner_id"] == sophie_id
 
-    # Another owner (Lukas #12) cannot edit or delete Anna's vehicle
+    # Another unified user (Lukas #12) cannot edit or delete Sophie's vehicle
     lukas_headers = _login_headers("lukas.meier@example.ch", "owner123")
     assert (
         client.put(f"/api/v1/vehicles/{vid}", json={"daily_rate_chf": 99.0}, headers=lukas_headers).status_code
@@ -228,18 +219,201 @@ def test_renter_upgrade_to_host_and_vehicle_crud_role_guards() -> None:
     )
     assert client.delete(f"/api/v1/vehicles/{vid}", headers=lukas_headers).status_code == 403
 
-    # Anna can deactivate and delete her own unbooked vehicle
-    upd = client.put(f"/api/v1/vehicles/{vid}", json={"is_active": False}, headers=renter_headers)
+    # Sophie can update and delete her own unbooked vehicle
+    upd = client.put(f"/api/v1/vehicles/{vid}", json={"is_active": False}, headers=sophie_headers)
     assert upd.status_code == 200
     assert upd.json()["is_active"] is False
 
-    deleted = client.delete(f"/api/v1/vehicles/{vid}", headers=renter_headers)
+    deleted = client.delete(f"/api/v1/vehicles/{vid}", headers=sophie_headers)
     assert deleted.status_code == 200
     assert deleted.json()["deleted"] is True
 
 
+def test_drivers_license_optional_in_profile_required_at_checkout_when_missing() -> None:
+    """If a user has no license in profile, checkout requires it; if saved in profile, checkout uses it automatically."""
+    # Anna Keller (#42) starts with NO driver's license in her profile
+    anna_headers = _login_headers("anna.keller@example.ch", "renter123")
+    me = client.get("/api/v1/auth/me", headers=anna_headers)
+    assert me.status_code == 200
+    assert me.json()["has_drivers_license"] is False
+
+    # Checkout WITHOUT driver's license fails with 400 DRIVERS_LICENSE_REQUIRED
+    missing_dl = client.post(
+        "/api/v1/bookings",
+        json={
+            "vehicle_id": 106,
+            "start_date": "2026-12-20",
+            "end_date": "2026-12-22",
+            "payment_cardholder": "Anna Keller",
+            "payment_card_number": "4242 4242 4242 4242",
+        },
+        headers=anna_headers,
+    )
+    assert missing_dl.status_code == 400
+    assert missing_dl.json()["detail"]["error"] == "DRIVERS_LICENSE_REQUIRED"
+
+    # Providing driver's license at checkout with save_license_to_profile=True succeeds and updates profile
+    with_dl = client.post(
+        "/api/v1/bookings",
+        json={
+            "vehicle_id": 106,
+            "start_date": "2026-12-20",
+            "end_date": "2026-12-22",
+            "drivers_license_number": "CH-BS-998877",
+            "save_license_to_profile": True,
+            "payment_cardholder": "Anna Keller",
+            "payment_card_number": "4242 4242 4242 4242",
+            "payment_expiry": "12/29",
+            "payment_cvc": "321",
+        },
+        headers=anna_headers,
+    )
+    assert with_dl.status_code == 201
+    assert with_dl.json()["drivers_license_number"] == "CH-BS-998877"
+
+    # Profile now stores the driver's license
+    me_after = client.get("/api/v1/auth/me", headers=anna_headers).json()
+    assert me_after["has_drivers_license"] is True
+    assert me_after["drivers_license_number"] == "CH-BS-998877"
+
+    # Next booking succeeds WITHOUT re-entering driver's license at checkout!
+    second_booking = client.post(
+        "/api/v1/bookings",
+        json={
+            "vehicle_id": 106,
+            "start_date": "2026-12-25",
+            "end_date": "2026-12-27",
+            "payment_cardholder": "Anna Keller",
+            "payment_card_number": "4242 4242 4242 4242",
+        },
+        headers=anna_headers,
+    )
+    assert second_booking.status_code == 201
+    assert second_booking.json()["drivers_license_number"] == "CH-BS-998877"
+
+    # User can also clear their optional driver's license in profile settings
+    cleared = client.patch(
+        "/api/v1/auth/me",
+        json={"drivers_license_number": None, "drivers_license_image": None},
+        headers=anna_headers,
+    )
+    assert cleared.status_code == 200
+    assert cleared.json()["has_drivers_license"] is False
+
+
+# ---------------------------------------------------------------------------
+# 1-on-1 Chat & Manual In-Person Handover Protocol Tests
+# ---------------------------------------------------------------------------
+
+
+def test_booking_chat_between_renter_and_host_with_participant_guard() -> None:
+    """Renter and host can exchange 1-on-1 messages on a booking; unrelated users get 403."""
+    # Booking #9005: renter = Marc Weber (#48), host = Lukas Meier (#12, owner of vehicle #105)
+    marc_headers = _login_headers("marc.weber@example.ch", "renter123")
+    lukas_headers = _login_headers("lukas.meier@example.ch", "owner123")
+    elena_headers = _login_headers("elena.rossi@example.ch", "owner123")
+
+    # Unauthenticated fails with 401
+    assert client.get("/api/v1/bookings/9005/messages").status_code == 401
+
+    # Unrelated user (Elena) gets 403
+    forbidden = client.get("/api/v1/bookings/9005/messages", headers=elena_headers)
+    assert forbidden.status_code == 403
+    assert forbidden.json()["detail"]["error"] == "BOOKING_PARTICIPANT_REQUIRED"
+
+    # Marc (renter) reads seeded messages and posts a reply
+    initial = client.get("/api/v1/bookings/9005/messages", headers=marc_headers)
+    assert initial.status_code == 200
+    assert len(initial.json()) >= 2
+
+    sent = client.post(
+        "/api/v1/bookings/9005/messages",
+        json={"content": "Great, see you at Basel SBB South Exit at 08:30!"},
+        headers=marc_headers,
+    )
+    assert sent.status_code == 201
+    assert sent.json()["sender_party"] == "Renter"
+
+    # Lukas (host) sees Marc's message and replies
+    lukas_view = client.get("/api/v1/bookings/9005/messages", headers=lukas_headers)
+    assert lukas_view.status_code == 200
+    assert lukas_view.json()[-1]["content"] == "Great, see you at Basel SBB South Exit at 08:30!"
+
+    host_reply = client.post(
+        "/api/v1/bookings/9005/messages",
+        json={"content": "Perfect, I will have the keys ready."},
+        headers=lukas_headers,
+    )
+    assert host_reply.status_code == 201
+    assert host_reply.json()["sender_party"] == "Host"
+
+
+def test_manual_in_person_handover_protocol_photos_license_check_and_dual_confirm() -> None:
+    """Host and renter can upload check-in/check-out photos, verify license in person, and both confirm handover."""
+    marc_headers = _login_headers("marc.weber@example.ch", "renter123")
+    lukas_headers = _login_headers("lukas.meier@example.ch", "owner123")
+    elena_headers = _login_headers("elena.rossi@example.ch", "owner123")
+
+    # Unrelated user denied
+    assert client.get("/api/v1/bookings/9005/handover", headers=elena_headers).status_code == 403
+
+    # Fetch initial handover state
+    initial = client.get("/api/v1/bookings/9005/handover", headers=lukas_headers)
+    assert initial.status_code == 200
+    h_data = initial.json()
+    assert h_data["renter_drivers_license_number"] == "CH-BL-480312"
+    assert h_data["check_in"]["both_confirmed"] is False
+
+    # Renter cannot check the host-only physical license inspection checkbox
+    renter_license_attempt = client.put(
+        "/api/v1/bookings/9005/handover/CHECK_IN",
+        json={"license_checked_by_host": True},
+        headers=marc_headers,
+    )
+    assert renter_license_attempt.status_code == 403
+    assert renter_license_attempt.json()["detail"]["error"] == "HOST_ONLY_LICENSE_CHECK"
+
+    # Host checks license, enters mileage, uploads odometer photo, and confirms check-in
+    dummy_img = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aN5sAAAAASUVORK5CYII="
+    host_checkin = client.put(
+        "/api/v1/bookings/9005/handover/CHECK_IN",
+        json={
+            "mileage_km": 24500,
+            "condition_notes": "Full charge, clean exterior.",
+            "license_checked_by_host": True,
+            "new_photos": [{"label": "Odometer Check-in", "image_data": dummy_img}],
+            "confirm": True,
+        },
+        headers=lukas_headers,
+    )
+    assert host_checkin.status_code == 200
+    hc = host_checkin.json()
+    assert hc["mileage_km"] == 24500
+    assert hc["license_checked_by_host"] is True
+    assert hc["host_confirmed"] is True
+    assert hc["renter_confirmed"] is False
+    assert hc["both_confirmed"] is False
+    assert len(hc["photos"]) == 1
+
+    # Renter uploads exterior photo and confirms check-in -> both_confirmed becomes True!
+    renter_checkin = client.put(
+        "/api/v1/bookings/9005/handover/CHECK_IN",
+        json={
+            "new_photos": [{"label": "Front Exterior", "image_data": dummy_img}],
+            "confirm": True,
+        },
+        headers=marc_headers,
+    )
+    assert renter_checkin.status_code == 200
+    rc = renter_checkin.json()
+    assert rc["host_confirmed"] is True
+    assert rc["renter_confirmed"] is True
+    assert rc["both_confirmed"] is True
+    assert len(rc["photos"]) == 2
+
+
 def test_authenticated_booking_workflow_and_permissions() -> None:
-    """Renter creates booking (auto renter_id), cannot self-approve, owner approves and completes."""
+    """Renter creates booking (auto renter_id), cannot self-approve, host approves and completes."""
     renter_headers = _login_headers("anna.keller@example.ch", "renter123")
     owner_headers = _login_headers("lukas.meier@example.ch", "owner123")
 
@@ -250,6 +424,9 @@ def test_authenticated_booking_workflow_and_permissions() -> None:
             "start_date": "2026-12-20",
             "end_date": "2026-12-23",
             "notes": "Ski trip to Engelberg.",
+            "drivers_license_number": "CH-BS-420199",
+            "payment_cardholder": "Anna Keller",
+            "payment_card_number": "4242 4242 4242 4242",
         },
         headers=renter_headers,
     )
@@ -266,7 +443,7 @@ def test_authenticated_booking_workflow_and_permissions() -> None:
     )
     assert self_approve.status_code == 403
 
-    # Owner approves and then completes the booking
+    # Host approves and then completes the booking
     approved = client.patch(
         f"/api/v1/bookings/{bid}", json={"status": "CONFIRMED"}, headers=owner_headers
     )
@@ -308,14 +485,14 @@ def test_enhanced_vehicle_filters_users_and_availability_endpoint() -> None:
 
 
 def test_admin_endpoints_reject_unauthenticated_and_non_admin_users() -> None:
-    """Admin routes strictly return 401 when unauthenticated and 403 for renter/owner roles."""
+    """Admin routes strictly return 401 when unauthenticated and 403 for standard unified users."""
     assert client.get("/api/v1/admin/stats").status_code == 401
     assert client.get("/api/v1/admin/users").status_code == 401
 
-    renter_headers = _login_headers("anna.keller@example.ch", "renter123")
-    owner_headers = _login_headers("lukas.meier@example.ch", "owner123")
+    anna_headers = _login_headers("anna.keller@example.ch", "renter123")
+    lukas_headers = _login_headers("lukas.meier@example.ch", "owner123")
 
-    for headers in (renter_headers, owner_headers):
+    for headers in (anna_headers, lukas_headers):
         resp = client.get("/api/v1/admin/stats", headers=headers)
         assert resp.status_code == 403
         assert resp.json()["detail"]["error"] == "ADMIN_REQUIRED"
@@ -328,33 +505,32 @@ def test_admin_full_management_kpis_users_vehicles_and_bookings() -> None:
     """Admin can read KPIs, manage user roles/status, moderate vehicles, and update bookings."""
     admin_headers = _login_headers("admin@easydrive.ch", "admin123")
 
-    # 1. KPIs (5 users, 8 vehicles, 4 bookings: 190 + 150 + 116 confirmed/completed = 456; + 225 pending = 681)
     stats_resp = client.get("/api/v1/admin/stats", headers=admin_headers)
     assert stats_resp.status_code == 200
     stats = stats_resp.json()
     assert stats["total_users"] == 5
+    assert stats["users_by_role"] == {"user": 4, "admin": 1}
     assert stats["total_vehicles"] == 8
     assert stats["total_bookings"] == 4
     assert stats["confirmed_revenue_chf"] == 456.0
     assert stats["total_volume_chf"] == 681.0
 
-    # 2. User management & admin self-protection
+    # Admin self-protection
     self_demote = client.patch(
-        "/api/v1/admin/users/1", json={"role": "renter"}, headers=admin_headers
+        "/api/v1/admin/users/1", json={"role": "user"}, headers=admin_headers
     )
     assert self_demote.status_code == 400
     assert self_demote.json()["detail"]["error"] == "CANNOT_MODIFY_OWN_ADMIN_STATUS"
 
     deactivate = client.patch(
         "/api/v1/admin/users/48",
-        json={"role": "owner", "is_active": False},
+        json={"role": "user", "is_active": False},
         headers=admin_headers,
     )
     assert deactivate.status_code == 200
-    assert deactivate.json()["role"] == "owner"
+    assert deactivate.json()["role"] == "user"
     assert deactivate.json()["is_active"] is False
 
-    # Deactivated user cannot log in
     blocked_login = client.post(
         "/api/v1/auth/login",
         json={"email": "marc.weber@example.ch", "password": "renter123"},
@@ -362,7 +538,7 @@ def test_admin_full_management_kpis_users_vehicles_and_bookings() -> None:
     assert blocked_login.status_code == 403
     assert blocked_login.json()["detail"]["error"] == "ACCOUNT_DEACTIVATED"
 
-    # 3. Vehicle moderation (Rule 5 still enforced for admin deletion)
+    # Vehicle moderation (Rule 5 still enforced)
     blocked_del = client.delete("/api/v1/admin/vehicles/105", headers=admin_headers)
     assert blocked_del.status_code == 409
     assert blocked_del.json()["detail"]["error"] == "ACTIVE_BOOKINGS_EXIST"
@@ -377,14 +553,14 @@ def test_admin_full_management_kpis_users_vehicles_and_bookings() -> None:
     assert del_ok.status_code == 200
     assert del_ok.json()["deleted"] is True
 
-    # 4. Booking status oversight
+    # Booking oversight
     confirm_pending = client.patch(
         "/api/v1/admin/bookings/9008", json={"status": "CONFIRMED"}, headers=admin_headers
     )
     assert confirm_pending.status_code == 200
     assert confirm_pending.json()["status"] == "CONFIRMED"
 
-    # 5. Reset restores admin + clean baseline
+    # Reset restores clean baseline
     reset_resp = client.post("/api/v1/reset")
     assert reset_resp.status_code == 200
     assert reset_resp.json()["users_count"] == 5

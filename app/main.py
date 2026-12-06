@@ -1,6 +1,7 @@
 """FastAPI entrypoint, authentication dependencies, REST routes, and static UI serving for EasyDrive."""
 
-from contextlib import asynccontextmanager
+from __future__ import annotations
+
 from datetime import date
 from pathlib import Path
 from typing import Any, Dict, List, Optional
@@ -17,8 +18,14 @@ from app.models import (
     BookedRange,
     Booking,
     BookingCreate,
+    BookingHandoverResponse,
     BookingStatusUpdate,
+    HandoverProtocol,
+    HandoverUpdate,
     LoginRequest,
+    Message,
+    MessageCreate,
+    ProfileUpdate,
     RegisterRequest,
     User,
     Vehicle,
@@ -33,11 +40,12 @@ STATIC_DIR = Path(__file__).resolve().parent / "static"
 app = FastAPI(
     title="EasyDrive — Peer-to-Peer Vehicle Rental API & Web App",
     description=(
-        "Full-stack REST API and Web UI for EasyDrive. Supports user registration/login with "
-        "role-based access control (renter, owner, admin), vehicle discovery and fleet CRUD, "
-        "conflict-checked CHF bookings, and a protected Admin Dashboard backed by SQLite."
+        "Full-stack web application and REST API for EasyDrive. Supports unified user accounts "
+        "(every registered user can both rent and list vehicles), optional profile driver's license "
+        "with checkout fallback, mock credit card checkout, 1-on-1 booking chat, web-based in-person "
+        "handover protocol with photo uploads, and a protected Admin Dashboard backed by SQLite."
     ),
-    version="2.0.0",
+    version="2.1.0",
 )
 
 # Ensure SQLite schema and demo seed data exist on startup
@@ -122,7 +130,7 @@ def serve_frontend() -> Any:
         return FileResponse(str(index_path))
     return {
         "service": "EasyDrive API",
-        "version": "2.0.0",
+        "version": "2.1.0",
         "status": "ok",
         "docs": "/docs",
         "openapi": "/openapi.json",
@@ -134,7 +142,7 @@ def health_check() -> dict:
     """Health endpoint returning service status and documentation links."""
     return {
         "service": "EasyDrive API",
-        "version": "2.0.0",
+        "version": "2.1.0",
         "database": "SQLite (data/easydrive.db)",
         "storage": "sqlite (data/easydrive.db)",
         "status": "ok",
@@ -145,12 +153,12 @@ def health_check() -> dict:
 
 @app.get("/api/v1/users", response_model=List[User], tags=["Users"])
 def get_users() -> List[dict]:
-    """List public user profiles (Renters, Owners, Admin) for demo role switching."""
+    """List public unified user profiles for demo switching."""
     return services.list_users()
 
 
 # ---------------------------------------------------------------------------
-# Authentication Routes
+# Authentication & Profile Routes
 # ---------------------------------------------------------------------------
 
 
@@ -161,7 +169,7 @@ def get_users() -> List[dict]:
     tags=["Auth"],
 )
 def register_endpoint(payload: RegisterRequest, response: Response) -> dict:
-    """Register a new renter or owner account and establish an authenticated session."""
+    """Register a unified user account (can both rent cars and list own vehicles)."""
     result = services.register_user(payload)
     _set_session_cookie(response, result["access_token"])
     return result
@@ -186,13 +194,22 @@ def logout_endpoint(request: Request, response: Response) -> dict:
 
 @app.get("/api/v1/auth/me", response_model=User, tags=["Auth"])
 def me_endpoint(current_user: Dict[str, Any] = Depends(get_current_user)) -> dict:
-    """Return the currently authenticated user profile."""
+    """Return the currently authenticated user profile including optional driver's license data."""
     return current_user
+
+
+@app.patch("/api/v1/auth/me", response_model=User, tags=["Auth"])
+def update_profile_endpoint(
+    payload: ProfileUpdate,
+    current_user: Dict[str, Any] = Depends(get_current_user),
+) -> dict:
+    """Update authenticated user's profile name and optional driver's license details."""
+    return services.update_my_profile(current_user, payload)
 
 
 @app.post("/api/v1/auth/become-host", response_model=User, tags=["Auth"])
 def become_host_endpoint(current_user: Dict[str, Any] = Depends(get_current_user)) -> dict:
-    """Upgrade the currently authenticated renter to an owner (host) role."""
+    """Backwards-compatible endpoint: unified user accounts already have full hosting access."""
     return services.upgrade_to_host(current_user)
 
 
@@ -265,7 +282,7 @@ def create_vehicle_endpoint(
     payload: VehicleCreate,
     current_user: Optional[Dict[str, Any]] = Depends(get_optional_user),
 ) -> dict:
-    """Create a new vehicle listing for an owner or administrator."""
+    """Create a new vehicle listing for any authenticated unified user."""
     return services.create_vehicle(payload, current_user=current_user)
 
 
@@ -289,7 +306,7 @@ def delete_vehicle_endpoint(
 
 
 # ---------------------------------------------------------------------------
-# Booking Routes
+# Booking, Mock Checkout, 1-on-1 Chat & Handover Protocol Routes
 # ---------------------------------------------------------------------------
 
 
@@ -303,7 +320,7 @@ def create_booking_endpoint(
     payload: BookingCreate,
     current_user: Optional[Dict[str, Any]] = Depends(get_optional_user),
 ) -> dict:
-    """Create a new booking after validating date ranges, conflicts, self-booking, and server-side CHF price."""
+    """Create a booking with date/conflict checks, driver's license check, and mock payment persistence."""
     return services.create_booking(payload, current_user=current_user)
 
 
@@ -341,6 +358,58 @@ def update_booking_status_endpoint(
 ) -> dict:
     """Approve (CONFIRMED), cancel (CANCELLED), or complete (COMPLETED) a booking."""
     return services.update_booking_status(booking_id, payload, current_user=current_user)
+
+
+@app.get("/api/v1/bookings/{booking_id}/messages", response_model=List[Message], tags=["Chat"])
+def get_booking_messages_endpoint(
+    booking_id: int,
+    current_user: Dict[str, Any] = Depends(get_current_user),
+) -> List[dict]:
+    """Retrieve 1-on-1 text chat messages between renter and host for a booking."""
+    return services.list_booking_messages(booking_id, current_user=current_user)
+
+
+@app.post(
+    "/api/v1/bookings/{booking_id}/messages",
+    response_model=Message,
+    status_code=status.HTTP_201_CREATED,
+    tags=["Chat"],
+)
+def post_booking_message_endpoint(
+    booking_id: int,
+    payload: MessageCreate,
+    current_user: Dict[str, Any] = Depends(get_current_user),
+) -> dict:
+    """Send a 1-on-1 text chat message on a requested or confirmed booking (no push notifications)."""
+    return services.create_booking_message(booking_id, payload, current_user=current_user)
+
+
+@app.get(
+    "/api/v1/bookings/{booking_id}/handover",
+    response_model=BookingHandoverResponse,
+    tags=["Handover"],
+)
+def get_booking_handover_endpoint(
+    booking_id: int,
+    current_user: Dict[str, Any] = Depends(get_current_user),
+) -> dict:
+    """Retrieve in-person check-in and check-out handover protocol forms for a booking."""
+    return services.get_booking_handover(booking_id, current_user=current_user)
+
+
+@app.put(
+    "/api/v1/bookings/{booking_id}/handover/{phase}",
+    response_model=HandoverProtocol,
+    tags=["Handover"],
+)
+def update_booking_handover_endpoint(
+    booking_id: int,
+    phase: str,
+    payload: HandoverUpdate,
+    current_user: Dict[str, Any] = Depends(get_current_user),
+) -> dict:
+    """Save mileage, condition notes, check-in/check-out photos, license check, and confirm handover."""
+    return services.update_booking_handover(booking_id, phase, payload, current_user=current_user)
 
 
 # ---------------------------------------------------------------------------
