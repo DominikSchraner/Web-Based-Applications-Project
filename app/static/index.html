@@ -1,80 +1,77 @@
 <!DOCTYPE html>
 <html lang="en">
-
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>EasyDrive — Modern Peer-to-Peer Car Sharing</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link
-    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap"
-    rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
-  <link rel="stylesheet" href="/static/styles.css?v=20261218d" />
+  <link rel="stylesheet" href="/static/styles.css?v=20261218i18n" />
 </head>
-
 <body>
   <!-- Compact Modern Top Navigation -->
   <header class="navbar">
     <div class="navbar-inner container">
-      <a href="#explore" class="brand" id="brand-home" aria-label="EasyDrive Home">
+      <a href="#explore" class="brand" id="brand-home" aria-label="EasyDrive Home" data-i18n-aria-label="nav.homeAria">
         <span class="brand-mark" aria-hidden="true">
           <svg viewBox="0 0 36 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-            <path d="M5 14L8.2 6.8C8.9 5.3 10.4 4.3 12 4.3H24C25.6 4.3 27.1 5.3 27.8 6.8L31 14H5Z" fill="#ffffff" />
-            <rect x="2.5" y="13" width="31" height="6.5" rx="3" fill="#ffffff" />
-            <circle cx="9.5" cy="19.5" r="2.8" fill="#0f172a" stroke="#ffffff" stroke-width="1.4" />
-            <circle cx="26.5" cy="19.5" r="2.8" fill="#0f172a" stroke="#ffffff" stroke-width="1.4" />
-            <path d="M10.5 11.5L12.4 7.5H23.6L25.5 11.5H10.5Z" fill="#2563eb" />
+            <path d="M5 14L8.2 6.8C8.9 5.3 10.4 4.3 12 4.3H24C25.6 4.3 27.1 5.3 27.8 6.8L31 14H5Z" fill="#ffffff"/>
+            <rect x="2.5" y="13" width="31" height="6.5" rx="3" fill="#ffffff"/>
+            <circle cx="9.5" cy="19.5" r="2.8" fill="#0f172a" stroke="#ffffff" stroke-width="1.4"/>
+            <circle cx="26.5" cy="19.5" r="2.8" fill="#0f172a" stroke="#ffffff" stroke-width="1.4"/>
+            <path d="M10.5 11.5L12.4 7.5H23.6L25.5 11.5H10.5Z" fill="#2563eb"/>
           </svg>
         </span>
         <span class="brand-text">EasyDrive</span>
       </a>
 
-      <nav class="nav-tabs" aria-label="Primary navigation">
-        <button type="button" class="nav-tab active" data-view="explore" id="nav-explore">Explore</button>
+      <nav class="nav-tabs" aria-label="Primary navigation" data-i18n-aria-label="nav.primaryAria">
+        <button type="button" class="nav-tab active" data-view="explore" id="nav-explore" data-i18n="nav.explore">Explore</button>
         <button type="button" class="nav-tab" data-view="bookings" id="nav-bookings">
-          My Trips
+          <span data-i18n="nav.myTrips">My Trips</span>
           <span class="nav-badge hidden" id="nav-bookings-badge">0</span>
         </button>
-        <button type="button" class="nav-tab" data-view="host" id="nav-host">Host</button>
+        <button type="button" class="nav-tab" data-view="host" id="nav-host" data-i18n="nav.host">Host</button>
         <button type="button" class="nav-tab nav-tab-admin hidden" data-view="admin" id="nav-admin">
-          <span class="admin-dot"></span> Admin
+          <span class="admin-dot"></span> <span data-i18n="nav.admin">Admin</span>
         </button>
       </nav>
 
       <div class="nav-actions">
+        <!-- Compact Language Switcher Pill -->
+        <div class="lang-switcher" id="lang-switcher" role="group" aria-label="Language" data-i18n-aria-label="nav.language">
+          <button type="button" class="lang-btn active" data-lang-btn="en" aria-pressed="true">EN</button>
+          <button type="button" class="lang-btn" data-lang-btn="de" aria-pressed="false">DE</button>
+          <button type="button" class="lang-btn" data-lang-btn="fr" aria-pressed="false">FR</button>
+          <button type="button" class="lang-btn" data-lang-btn="it" aria-pressed="false">IT</button>
+        </div>
+
         <div id="auth-logged-out" class="auth-buttons">
-          <button type="button" class="btn btn-ghost btn-sm" id="btn-open-login">Log in</button>
-          <button type="button" class="btn btn-primary btn-sm" id="btn-open-register">Get Started</button>
-          <button type="button" class="icon-menu-btn" popovertarget="account-popover"
-            aria-label="Demo accounts &amp; options" title="Demo accounts &amp; options">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-              aria-hidden="true">
-              <circle cx="12" cy="5" r="1.5" />
-              <circle cx="12" cy="12" r="1.5" />
-              <circle cx="12" cy="19" r="1.5" />
+          <button type="button" class="btn btn-ghost btn-sm" id="btn-open-login" data-i18n="nav.login">Log in</button>
+          <button type="button" class="btn btn-primary btn-sm" id="btn-open-register" data-i18n="nav.getStarted">Get Started</button>
+          <button type="button" class="icon-menu-btn" popovertarget="account-popover" aria-label="Demo accounts &amp; options" title="Demo accounts &amp; options" data-i18n-aria-label="nav.demoOptions" data-i18n-title="nav.demoOptions">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <circle cx="12" cy="5" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="12" cy="19" r="1.5"/>
             </svg>
           </button>
         </div>
 
         <div id="auth-logged-in" class="user-menu hidden">
-          <button type="button" class="icon-menu-btn notif-bell-btn" id="btn-notifications"
-            popovertarget="notifications-popover" aria-label="Notifications" title="Notifications">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-              aria-hidden="true">
-              <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
-              <path d="M13.73 21a2 2 0 0 1-3.46 0" />
+          <button type="button" class="icon-menu-btn notif-bell-btn" id="btn-notifications" popovertarget="notifications-popover" aria-label="Notifications" title="Notifications" data-i18n-aria-label="nav.notifications" data-i18n-title="nav.notifications">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/>
+              <path d="M13.73 21a2 2 0 0 1-3.46 0"/>
             </svg>
             <span id="notif-badge" class="notif-badge hidden">0</span>
           </button>
-          <button type="button" class="user-chip user-chip-btn" popovertarget="account-popover" title="Account menu">
+          <button type="button" class="user-chip user-chip-btn" popovertarget="account-popover" title="Account menu" data-i18n-title="nav.accountMenu">
             <span class="user-avatar" id="user-avatar">AK</span>
             <span class="user-name" id="user-name">Anna Keller</span>
             <span class="role-pill hidden" id="user-role-pill">MEMBER</span>
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
-              aria-hidden="true">
-              <polyline points="6 9 12 15 18 9" />
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+              <polyline points="6 9 12 15 18 9"/>
             </svg>
           </button>
         </div>
@@ -82,35 +79,45 @@
         <!-- In-App Notifications Popover -->
         <div id="notifications-popover" popover class="nav-popover notif-popover">
           <div class="notif-popover-header">
-            <strong>Notifications</strong>
-            <button type="button" class="link-btn" id="btn-mark-all-notifs-read">Mark all read</button>
+            <strong data-i18n="nav.notifications">Notifications</strong>
+            <button type="button" class="link-btn" id="btn-mark-all-notifs-read" data-i18n="nav.markAllRead">Mark all read</button>
           </div>
           <div id="notifications-list" class="notifications-list">
-            <p class="muted-note" style="margin:0.5rem 0;">No notifications yet.</p>
+            <p class="muted-note" style="margin:0.5rem 0;" data-i18n="nav.noNotifs">No notifications yet.</p>
           </div>
         </div>
 
-        <!-- Secondary Account & Demo Switcher Popover (Content-First Noise Reduction) -->
+        <!-- Secondary Account, Language & Demo Switcher Popover -->
         <div id="account-popover" popover class="nav-popover">
           <div id="popover-signed-in-links" class="popover-section hidden">
             <button type="button" class="popover-item" id="btn-open-profile-chip">
-              <span>🪪 Profile &amp; Driver's License</span>
+              <span data-i18n="nav.profileLicense">🪪 Profile &amp; Driver's License</span>
             </button>
             <button type="button" class="popover-item popover-item-danger" id="btn-logout">
-              <span>Log out</span>
+              <span data-i18n="nav.logout">Log out</span>
             </button>
             <hr class="popover-divider" />
           </div>
           <div class="popover-section">
-            <label for="demo-account-select" class="popover-label">Quick Demo Account</label>
-            <select id="demo-account-select" class="popover-select" aria-label="Quick Demo Account Switcher">
-              <option value="">Switch account...</option>
-              <option value="guest">Visitor (Logged Out)</option>
-              <option value="anna.keller@example.ch">Anna Keller (No License)</option>
-              <option value="marc.weber@example.ch">Marc Weber (No License)</option>
-              <option value="lukas.meier@example.ch">Lukas Meier (Host · Licensed)</option>
-              <option value="elena.rossi@example.ch">Elena Rossi (Host · Licensed)</option>
-              <option value="admin@easydrive.ch">Admin User (Admin)</option>
+            <label for="popover-lang-select" class="popover-label" data-i18n="nav.language">Language</label>
+            <select id="popover-lang-select" class="popover-select" aria-label="Language" data-i18n-aria-label="nav.language">
+              <option value="en">EN — English</option>
+              <option value="de">DE — Deutsch</option>
+              <option value="fr">FR — Français</option>
+              <option value="it">IT — Italiano</option>
+            </select>
+          </div>
+          <hr class="popover-divider" />
+          <div class="popover-section">
+            <label for="demo-account-select" class="popover-label" data-i18n="nav.quickDemo">Quick Demo Account</label>
+            <select id="demo-account-select" class="popover-select" aria-label="Quick Demo Account Switcher" data-i18n-aria-label="nav.quickDemo">
+              <option value="" data-i18n="nav.switchAccount">Switch account...</option>
+              <option value="guest" data-i18n="nav.demoGuest">Visitor (Logged Out)</option>
+              <option value="anna.keller@example.ch" data-i18n="nav.demoAnna">Anna Keller (No License)</option>
+              <option value="marc.weber@example.ch" data-i18n="nav.demoMarc">Marc Weber (No License)</option>
+              <option value="lukas.meier@example.ch" data-i18n="nav.demoLukas">Lukas Meier (Host · Licensed)</option>
+              <option value="elena.rossi@example.ch" data-i18n="nav.demoElena">Elena Rossi (Host · Licensed)</option>
+              <option value="admin@easydrive.ch" data-i18n="nav.demoAdmin">Admin User (Admin)</option>
             </select>
           </div>
         </div>
@@ -125,31 +132,38 @@
   <main class="main-content">
     <!-- ==================== EXPLORE VIEW ==================== -->
     <section id="view-explore" class="view active">
-      <!-- Modern Swiss SaaS Title Page Hero (Inspired by easyclubweb.com) -->
+      <!-- Modern Swiss SaaS Title Page Hero -->
       <div class="hero-stage">
         <div class="hero-glow" aria-hidden="true"></div>
         <div class="container hero-inner">
           <div class="hero-eyebrow">
             <span class="eyebrow-dot"></span>
-            <span>Peer-to-Peer Car Sharing · Switzerland &amp; Europe</span>
+            <span data-i18n="hero.eyebrow">Peer-to-Peer Car Sharing · Switzerland &amp; Europe</span>
           </div>
-          <h1 class="hero-display">
+          <h1 class="hero-display" data-i18n-html="hero.titleHtml">
             Rent local cars <span class="gradient-text">in seconds.</span>
           </h1>
-          <p class="hero-lead">
-            Skip the rental counter. Pick a nearby car on the map, see transparent CHF pricing upfront, and meet the
-            host for a simple handover.
+          <p class="hero-lead" data-i18n="hero.lead">
+            Skip the rental counter. Pick a nearby car on the map, see transparent CHF pricing upfront, and meet the host for a simple handover.
           </p>
 
           <!-- Single Unified Search Bar -->
           <search class="hero-search-wrap">
-            <form id="hero-search-form" class="unified-search-bar" action="/api/v1/vehicles" method="GET"
-              aria-label="Search available cars">
+            <form id="hero-search-form" class="unified-search-bar" action="/api/v1/vehicles" method="GET" aria-label="Search available cars" data-i18n-aria-label="hero.searchAria">
               <div class="search-segment search-segment-grow">
-                <label for="hero-location">Where</label>
-                <input type="search" id="hero-location" name="location" list="swiss-cities"
-                  placeholder="Basel, Zurich, Munich, Lake Como..." autocomplete="off" autocorrect="off"
-                  autocapitalize="none" spellcheck="false" />
+                <label for="hero-location" data-i18n="hero.where">Where</label>
+                <input
+                  type="search"
+                  id="hero-location"
+                  name="location"
+                  list="swiss-cities"
+                  placeholder="Basel, Zurich, Munich, Lake Como..."
+                  data-i18n-placeholder="hero.wherePlaceholder"
+                  autocomplete="off"
+                  autocorrect="off"
+                  autocapitalize="none"
+                  spellcheck="false"
+                />
                 <datalist id="swiss-cities">
                   <option value="Basel"></option>
                   <option value="Zurich"></option>
@@ -161,53 +175,56 @@
               </div>
               <div class="search-sep" aria-hidden="true"></div>
               <div class="search-segment">
-                <label for="hero-start-date">Pick-up</label>
+                <label for="hero-start-date" data-i18n="hero.pickup">Pick-up</label>
                 <input type="date" id="hero-start-date" name="start_date" />
               </div>
               <div class="search-sep" aria-hidden="true"></div>
               <div class="search-segment">
-                <label for="hero-end-date">Return</label>
+                <label for="hero-end-date" data-i18n="hero.return">Return</label>
                 <input type="date" id="hero-end-date" name="end_date" />
               </div>
               <div class="search-sep" aria-hidden="true"></div>
               <div class="search-segment search-segment-type">
-                <label for="hero-category">Type</label>
+                <label for="hero-category" data-i18n="hero.type">Type</label>
                 <select id="hero-category" name="category">
-                  <option value="">Any car</option>
-                  <option value="Electric">Electric</option>
-                  <option value="Combi">Combi</option>
-                  <option value="SUV">SUV</option>
-                  <option value="Convertible">Convertible</option>
-                  <option value="Sports">Sports</option>
-                  <option value="Compact">Compact</option>
+                  <option value="" data-i18n="hero.anyCar">Any car</option>
+                  <option value="Electric" data-i18n="cat.Electric">Electric</option>
+                  <option value="Combi" data-i18n="cat.Combi">Combi</option>
+                  <option value="SUV" data-i18n="cat.SUV">SUV</option>
+                  <option value="Convertible" data-i18n="cat.Convertible">Convertible</option>
+                  <option value="Sports" data-i18n="cat.Sports">Sports</option>
+                  <option value="Compact" data-i18n="cat.Compact">Compact</option>
                 </select>
               </div>
               <button type="submit" class="btn btn-primary search-submit-btn">
-                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"
-                  aria-hidden="true">
-                  <circle cx="11" cy="11" r="7" />
-                  <line x1="20" y1="20" x2="16.5" y2="16.5" />
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true">
+                  <circle cx="11" cy="11" r="7"/><line x1="20" y1="20" x2="16.5" y2="16.5"/>
                 </svg>
-                <span>Search</span>
+                <span data-i18n="hero.search">Search</span>
               </button>
             </form>
           </search>
 
           <!-- Minimal Trust Strip -->
           <div class="hero-trust-strip">
-            <span>✓ Server-verified CHF pricing</span>
-            <span>✓ Live double-booking protection</span>
-            <span>✓ 1-on-1 host chat &amp; handover</span>
+            <span data-i18n="hero.trust1">✓ Server-verified CHF pricing</span>
+            <span data-i18n="hero.trust2">✓ Live double-booking protection</span>
+            <span data-i18n="hero.trust3">✓ 1-on-1 host chat &amp; handover</span>
           </div>
 
           <!-- Editorial Hero Showcase Art -->
           <div class="hero-art-showcase">
-            <img src="/static/hero-art.jpg?v=20261218"
-              alt="Modern electric SUV overlooking a calm Swiss alpine lake at sunrise" class="hero-art-img"
-              width="1280" height="720" fetchpriority="high" />
+            <img
+              src="/static/hero-art.jpg?v=20261218"
+              alt="Modern electric SUV overlooking a calm Swiss alpine lake at sunrise"
+              class="hero-art-img"
+              width="1280"
+              height="720"
+              fetchpriority="high"
+            />
             <div class="hero-art-pill">
               <span class="hero-art-dot" aria-hidden="true"></span>
-              <span>Basel · Zurich · Munich · Lake Como — Ready to drive</span>
+              <span data-i18n="hero.artPill">Basel · Zurich · Munich · Lake Como — Ready to drive</span>
             </div>
           </div>
         </div>
@@ -217,54 +234,48 @@
       <div class="catalog-section container" id="vehicle-results-section">
         <div class="catalog-toolbar">
           <div class="toolbar-left">
-            <div class="city-chips" role="group" aria-label="Filter by city">
-              <button type="button" class="city-chip active" data-city-chip="">All</button>
+            <div class="city-chips" role="group" aria-label="Filter by city" data-i18n-aria-label="explore.cityGroupAria">
+              <button type="button" class="city-chip active" data-city-chip="" data-i18n="explore.all">All</button>
               <button type="button" class="city-chip" data-city-chip="Basel">Basel</button>
               <button type="button" class="city-chip" data-city-chip="Zurich">Zurich</button>
               <button type="button" class="city-chip" data-city-chip="Munich">Munich</button>
               <button type="button" class="city-chip" data-city-chip="Lake Como">Lake Como</button>
             </div>
-            <span class="results-count" id="results-summary">Loading vehicles...</span>
+            <span class="results-count" id="results-summary" data-i18n="explore.loading">Loading vehicles...</span>
             <span class="active-dates-badge hidden" id="active-dates-badge"></span>
           </div>
 
           <div class="toolbar-right">
-            <button type="button" class="btn btn-outline btn-sm" popovertarget="more-filters-popover"
-              id="btn-more-filters">
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-                aria-hidden="true">
-                <line x1="4" y1="6" x2="20" y2="6" />
-                <circle cx="9" cy="6" r="2" />
-                <line x1="4" y1="12" x2="20" y2="12" />
-                <circle cx="15" cy="12" r="2" />
-                <line x1="4" y1="18" x2="20" y2="18" />
-                <circle cx="10" cy="18" r="2" />
+            <button type="button" class="btn btn-outline btn-sm" popovertarget="more-filters-popover" id="btn-more-filters">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                <line x1="4" y1="6" x2="20" y2="6"/><circle cx="9" cy="6" r="2"/>
+                <line x1="4" y1="12" x2="20" y2="12"/><circle cx="15" cy="12" r="2"/>
+                <line x1="4" y1="18" x2="20" y2="18"/><circle cx="10" cy="18" r="2"/>
               </svg>
-              <span>Filters</span>
+              <span data-i18n="explore.filters">Filters</span>
               <span id="active-filters-count" class="filter-count-dot hidden">0</span>
             </button>
-            <button type="button" class="btn btn-outline btn-sm mobile-map-toggle" id="btn-toggle-map-view">
+            <button type="button" class="btn btn-outline btn-sm mobile-map-toggle" id="btn-toggle-map-view" data-i18n="explore.showMap">
               Show Map
             </button>
           </div>
         </div>
 
-        <!-- Secondary Filters Popover (Keeps main screen clean!) -->
+        <!-- Secondary Filters Popover -->
         <div id="more-filters-popover" popover class="filters-popover">
           <div class="filters-popover-header">
-            <h3>Filter Vehicles</h3>
-            <button type="button" class="btn btn-ghost btn-sm" id="btn-reset-filters">Reset all</button>
+            <h3 data-i18n="explore.filterTitle">Filter Vehicles</h3>
+            <button type="button" class="btn btn-ghost btn-sm" id="btn-reset-filters" data-i18n="explore.resetAll">Reset all</button>
           </div>
           <div class="filters-popover-grid">
             <div class="field-group">
-              <label for="filter-q">Keyword</label>
-              <input type="search" id="filter-q" placeholder="Make, model, plate..." autocorrect="off"
-                autocapitalize="none" spellcheck="false" />
+              <label for="filter-q" data-i18n="explore.keyword">Keyword</label>
+              <input type="search" id="filter-q" placeholder="Make, model, plate..." data-i18n-placeholder="explore.keywordPlaceholder" autocorrect="off" autocapitalize="none" spellcheck="false" />
             </div>
             <div class="field-group">
-              <label for="filter-location">City</label>
+              <label for="filter-location" data-i18n="explore.city">City</label>
               <select id="filter-location">
-                <option value="">All cities</option>
+                <option value="" data-i18n="explore.allCities">All cities</option>
                 <option value="Basel">Basel</option>
                 <option value="Zurich">Zurich</option>
                 <option value="Munich">Munich</option>
@@ -274,67 +285,66 @@
               </select>
             </div>
             <div class="field-group">
-              <label for="filter-category">Category</label>
+              <label for="filter-category" data-i18n="explore.category">Category</label>
               <select id="filter-category">
-                <option value="">All types</option>
-                <option value="Electric">Electric</option>
-                <option value="Combi">Combi</option>
-                <option value="SUV">SUV</option>
-                <option value="Convertible">Convertible</option>
-                <option value="Sports">Sports</option>
-                <option value="Compact">Compact</option>
+                <option value="" data-i18n="explore.allTypes">All types</option>
+                <option value="Electric" data-i18n="cat.Electric">Electric</option>
+                <option value="Combi" data-i18n="cat.Combi">Combi</option>
+                <option value="SUV" data-i18n="cat.SUV">SUV</option>
+                <option value="Convertible" data-i18n="cat.Convertible">Convertible</option>
+                <option value="Sports" data-i18n="cat.Sports">Sports</option>
+                <option value="Compact" data-i18n="cat.Compact">Compact</option>
               </select>
             </div>
             <div class="field-group">
-              <label for="filter-fuel">Fuel</label>
+              <label for="filter-fuel" data-i18n="explore.fuel">Fuel</label>
               <select id="filter-fuel">
-                <option value="">All fuels</option>
-                <option value="electric">Electric</option>
-                <option value="hybrid">Hybrid</option>
-                <option value="petrol">Petrol</option>
-                <option value="diesel">Diesel</option>
+                <option value="" data-i18n="explore.allFuels">All fuels</option>
+                <option value="electric" data-i18n="fuel.electric">Electric</option>
+                <option value="hybrid" data-i18n="fuel.hybrid">Hybrid</option>
+                <option value="petrol" data-i18n="fuel.petrol">Petrol</option>
+                <option value="diesel" data-i18n="fuel.diesel">Diesel</option>
               </select>
             </div>
             <div class="field-group">
-              <label for="filter-transmission">Transmission</label>
+              <label for="filter-transmission" data-i18n="explore.transmission">Transmission</label>
               <select id="filter-transmission">
-                <option value="">Any</option>
-                <option value="automatic">Automatic</option>
-                <option value="manual">Manual</option>
+                <option value="" data-i18n="explore.any">Any</option>
+                <option value="automatic" data-i18n="trans.automatic">Automatic</option>
+                <option value="manual" data-i18n="trans.manual">Manual</option>
               </select>
             </div>
             <div class="field-group">
-              <label for="filter-seats">Seats</label>
+              <label for="filter-seats" data-i18n="explore.seats">Seats</label>
               <select id="filter-seats">
-                <option value="">Any</option>
-                <option value="4">4+ seats</option>
-                <option value="5">5+ seats</option>
-                <option value="7">7+ seats</option>
+                <option value="" data-i18n="explore.any">Any</option>
+                <option value="4" data-i18n="explore.seats4">4+ seats</option>
+                <option value="5" data-i18n="explore.seats5">5+ seats</option>
+                <option value="7" data-i18n="explore.seats7">7+ seats</option>
               </select>
             </div>
             <div class="field-group">
-              <label for="filter-max-rate">Max CHF / day</label>
-              <input type="number" id="filter-max-rate" min="10" step="5" placeholder="e.g. 100" />
+              <label for="filter-max-rate" data-i18n="explore.maxRate">Max CHF / day</label>
+              <input type="number" id="filter-max-rate" min="10" step="5" placeholder="e.g. 100" data-i18n-placeholder="explore.maxRatePlaceholder" />
             </div>
           </div>
           <div class="filters-popover-footer">
-            <button type="button" class="btn btn-primary btn-block" popovertarget="more-filters-popover"
-              popovertargetaction="hide">
+            <button type="button" class="btn btn-primary btn-block" popovertarget="more-filters-popover" popovertargetaction="hide" data-i18n="explore.showResults">
               Show Results
             </button>
           </div>
         </div>
 
-        <!-- Split Layout: Left = Filtered Vehicle Cards, Right = Airbnb-Style Interactive Map -->
+        <!-- Split Layout: Left = Filtered Vehicle Cards, Right = Interactive Map -->
         <div class="explore-split" id="explore-split">
           <div class="explore-list-col">
             <div id="vehicles-grid" class="vehicles-grid"></div>
           </div>
 
-          <aside class="explore-map-col" aria-label="Interactive map of available rental cars">
+          <aside class="explore-map-col" aria-label="Interactive map of available rental cars" data-i18n-aria-label="explore.mapAria">
             <div class="map-frame">
               <div id="explore-map" class="explore-map-canvas"></div>
-              <div class="map-floating-hint" id="map-floating-hint">
+              <div class="map-floating-hint" id="map-floating-hint" data-i18n="explore.mapHint">
                 Click any price pin to preview &amp; rent
               </div>
             </div>
@@ -347,27 +357,27 @@
     <section id="view-bookings" class="view container">
       <div class="view-header">
         <div>
-          <h1>My Trips</h1>
-          <p class="section-sub">Manage your reservations, chat with hosts, and complete your handover.</p>
+          <h1 data-i18n="trips.title">My Trips</h1>
+          <p class="section-sub" data-i18n="trips.subtitle">Manage your reservations, chat with hosts, and complete your handover.</p>
         </div>
-        <button type="button" class="btn btn-primary" id="btn-bookings-explore">Find a Car</button>
+        <button type="button" class="btn btn-primary" id="btn-bookings-explore" data-i18n="trips.findCar">Find a Car</button>
       </div>
 
       <div id="bookings-auth-guard" class="empty-state hidden">
-        <h3>Sign in to view your trips</h3>
-        <p>Log in with any EasyDrive account to manage your reservations, chat with hosts, and complete handovers.</p>
-        <button type="button" class="btn btn-primary" id="btn-bookings-login">Log in</button>
+        <h3 data-i18n="trips.guardTitle">Sign in to view your trips</h3>
+        <p data-i18n="trips.guardDesc">Log in with any EasyDrive account to manage your reservations, chat with hosts, and complete handovers.</p>
+        <button type="button" class="btn btn-primary" id="btn-bookings-login" data-i18n="nav.login">Log in</button>
       </div>
 
       <div id="bookings-content" class="hidden">
         <div class="kpi-grid kpi-grid-4" id="renter-kpis"></div>
 
         <div class="pill-filter-row" id="renter-status-filters">
-          <button type="button" class="filter-pill active" data-status="">All</button>
-          <button type="button" class="filter-pill" data-status="PENDING">Pending</button>
-          <button type="button" class="filter-pill" data-status="CONFIRMED">Confirmed</button>
-          <button type="button" class="filter-pill" data-status="COMPLETED">Completed</button>
-          <button type="button" class="filter-pill" data-status="CANCELLED">Cancelled</button>
+          <button type="button" class="filter-pill active" data-status="" data-i18n="trips.all">All</button>
+          <button type="button" class="filter-pill" data-status="PENDING" data-i18n="trips.pending">Pending</button>
+          <button type="button" class="filter-pill" data-status="CONFIRMED" data-i18n="trips.confirmed">Confirmed</button>
+          <button type="button" class="filter-pill" data-status="COMPLETED" data-i18n="trips.completed">Completed</button>
+          <button type="button" class="filter-pill" data-status="CANCELLED" data-i18n="trips.cancelled">Cancelled</button>
         </div>
 
         <div id="renter-bookings-list" class="bookings-list"></div>
@@ -378,18 +388,17 @@
     <section id="view-host" class="view container">
       <div class="view-header">
         <div>
-          <h1>Host Dashboard</h1>
-          <p class="section-sub">List your vehicles, approve incoming requests, and manage handovers.</p>
+          <h1 data-i18n="host.title">Host Dashboard</h1>
+          <p class="section-sub" data-i18n="host.subtitle">List your vehicles, approve incoming requests, and manage handovers.</p>
         </div>
-        <button type="button" class="btn btn-primary hidden" id="btn-add-vehicle">+ List New Car</button>
+        <button type="button" class="btn btn-primary hidden" id="btn-add-vehicle" data-i18n="host.addCar">+ List New Car</button>
       </div>
 
       <div id="host-auth-guard" class="empty-state hidden">
-        <h3>Share Your Car on EasyDrive</h3>
-        <p id="host-guard-message">Sign in or create a free EasyDrive account to list your vehicles and manage incoming
-          requests.</p>
+        <h3 data-i18n="host.guardTitle">Share Your Car on EasyDrive</h3>
+        <p id="host-guard-message" data-i18n="host.guardDesc">Sign in or create a free EasyDrive account to list your vehicles and manage incoming requests.</p>
         <div class="empty-state-actions">
-          <button type="button" class="btn btn-primary" id="btn-host-login">Log in / Create Account</button>
+          <button type="button" class="btn btn-primary" id="btn-host-login" data-i18n="host.loginBtn">Log in / Create Account</button>
         </div>
       </div>
 
@@ -398,20 +407,20 @@
 
         <div class="panel-card">
           <div class="panel-header">
-            <h2>My Listed Fleet</h2>
-            <span class="muted-note">Vehicles with active bookings must be deactivated rather than deleted.</span>
+            <h2 data-i18n="host.fleetTitle">My Listed Fleet</h2>
+            <span class="muted-note" data-i18n="host.fleetNote">Vehicles with active bookings must be deactivated rather than deleted.</span>
           </div>
           <div class="table-wrap">
             <table class="data-table">
               <thead>
                 <tr>
-                  <th>ID</th>
-                  <th>Vehicle</th>
-                  <th>City &amp; Plate</th>
-                  <th>Specs</th>
-                  <th>Rate / Day</th>
-                  <th>Status</th>
-                  <th>Actions</th>
+                  <th data-i18n="host.colId">ID</th>
+                  <th data-i18n="host.colVehicle">Vehicle</th>
+                  <th data-i18n="host.colCityPlate">City &amp; Plate</th>
+                  <th data-i18n="host.colSpecs">Specs</th>
+                  <th data-i18n="host.colRate">Rate / Day</th>
+                  <th data-i18n="host.colStatus">Status</th>
+                  <th data-i18n="host.colActions">Actions</th>
                 </tr>
               </thead>
               <tbody id="host-fleet-tbody"></tbody>
@@ -421,20 +430,20 @@
 
         <div class="panel-card">
           <div class="panel-header">
-            <h2>Incoming Booking Requests</h2>
-            <span class="muted-note">Approve requests, chat with renters, and confirm in-person handover.</span>
+            <h2 data-i18n="host.requestsTitle">Incoming Booking Requests</h2>
+            <span class="muted-note" data-i18n="host.requestsNote">Approve requests, chat with renters, and confirm in-person handover.</span>
           </div>
           <div class="table-wrap">
             <table class="data-table">
               <thead>
                 <tr>
-                  <th>Booking</th>
-                  <th>Vehicle</th>
-                  <th>Renter &amp; License</th>
-                  <th>Dates</th>
-                  <th>Total &amp; Payment</th>
-                  <th>Status</th>
-                  <th>Actions</th>
+                  <th data-i18n="host.colBooking">Booking</th>
+                  <th data-i18n="host.colVehicle">Vehicle</th>
+                  <th data-i18n="host.colRenterLicense">Renter &amp; License</th>
+                  <th data-i18n="host.colDates">Dates</th>
+                  <th data-i18n="host.colTotalPayment">Total &amp; Payment</th>
+                  <th data-i18n="host.colStatus">Status</th>
+                  <th data-i18n="host.colActions">Actions</th>
                 </tr>
               </thead>
               <tbody id="host-bookings-tbody"></tbody>
@@ -448,21 +457,21 @@
     <section id="view-profile" class="view container">
       <div class="view-header">
         <div>
-          <h1>Profile &amp; Driver's License</h1>
-          <p class="section-sub">Save your driver's license once for faster one-click checkout.</p>
+          <h1 data-i18n="profile.title">Profile &amp; Driver's License</h1>
+          <p class="section-sub" data-i18n="profile.subtitle">Save your driver's license once for faster one-click checkout.</p>
         </div>
       </div>
 
       <div id="profile-auth-guard" class="empty-state hidden">
-        <h3>Sign in to manage your profile</h3>
-        <p>Log in to update your profile settings and optionally upload your driver's license.</p>
-        <button type="button" class="btn btn-primary" id="btn-profile-login">Log in</button>
+        <h3 data-i18n="profile.guardTitle">Sign in to manage your profile</h3>
+        <p data-i18n="profile.guardDesc">Log in to update your profile settings and optionally upload your driver's license.</p>
+        <button type="button" class="btn btn-primary" id="btn-profile-login" data-i18n="nav.login">Log in</button>
       </div>
 
       <div id="profile-content" class="hidden">
         <div class="hint-banner" id="profile-license-hint-banner">
           <span class="hint-banner-icon" aria-hidden="true">🪪</span>
-          <div>
+          <div data-i18n-html="profile.hintHtml">
             <strong>Faster Checkout Tip:</strong>
             Upload your driver's license in your profile to save time during your next booking.
           </div>
@@ -473,7 +482,7 @@
         <div class="profile-grid">
           <div class="panel-card">
             <div class="panel-header">
-              <h2>Account Details</h2>
+              <h2 data-i18n="profile.accountDetails">Account Details</h2>
               <span class="status-badge status-ACTIVE" id="profile-role-badge">UNIFIED MEMBER</span>
             </div>
             <div class="profile-summary-box">
@@ -486,53 +495,48 @@
 
             <form id="profile-form" class="stacked-form" style="margin-top:18px;">
               <div class="field-group">
-                <label for="profile-name-input">Full Name</label>
+                <label for="profile-name-input" data-i18n="profile.fullName">Full Name</label>
                 <input type="text" id="profile-name-input" required minlength="2" maxlength="100" />
               </div>
 
               <hr class="section-divider" />
 
               <div class="panel-header" style="margin-bottom:4px;">
-                <h3 style="margin:0; font-size:1rem;">Driver's License (Optional)</h3>
+                <h3 style="margin:0; font-size:1rem;" data-i18n="profile.dlOptional">Driver's License (Optional)</h3>
                 <span class="status-badge" id="profile-dl-status-badge">NOT ADDED</span>
               </div>
 
               <div class="field-group">
-                <label for="profile-dl-number">Driver's License Number</label>
-                <input type="text" id="profile-dl-number" maxlength="80" placeholder="e.g., CH-BS-847291" />
+                <label for="profile-dl-number" data-i18n="profile.dlNumber">Driver's License Number</label>
+                <input type="text" id="profile-dl-number" maxlength="80" placeholder="e.g., CH-BS-847291" data-i18n-placeholder="profile.dlNumberPlaceholder" />
               </div>
 
               <div class="field-group">
-                <label for="profile-dl-file">Driver's License Photo (optional)</label>
+                <label for="profile-dl-file" data-i18n="profile.dlPhoto">Driver's License Photo (optional)</label>
                 <input type="file" id="profile-dl-file" accept="image/*" />
               </div>
 
               <div id="profile-dl-preview-wrap" class="license-preview-box hidden">
                 <img id="profile-dl-preview-img" alt="Uploaded driver's license preview" />
-                <button type="button" class="btn btn-danger-outline btn-sm" id="btn-profile-clear-dl-img">Remove
-                  Photo</button>
+                <button type="button" class="btn btn-danger-outline btn-sm" id="btn-profile-clear-dl-img" data-i18n="profile.removePhoto">Remove Photo</button>
               </div>
 
               <div class="profile-form-actions">
-                <button type="submit" class="btn btn-primary" id="btn-save-profile">Save Profile</button>
-                <button type="button" class="btn btn-outline" id="btn-clear-profile-license">Clear License</button>
+                <button type="submit" class="btn btn-primary" id="btn-save-profile" data-i18n="profile.save">Save Profile</button>
+                <button type="button" class="btn btn-outline" id="btn-clear-profile-license" data-i18n="profile.clearLicense">Clear License</button>
               </div>
             </form>
           </div>
 
           <div class="panel-card">
             <div class="panel-header">
-              <h2>How EasyDrive Works</h2>
+              <h2 data-i18n="profile.howTitle">How EasyDrive Works</h2>
             </div>
             <ul class="info-checklist">
-              <li><strong>1. Find on Map:</strong> Filter cars by city, dates, or category and inspect exact pickup
-                spots on the map.</li>
-              <li><strong>2. Simple 2-Step Checkout:</strong> Choose your dates, review transparent CHF pricing, and
-                reserve in seconds.</li>
-              <li><strong>3. Direct 1-on-1 Chat:</strong> Coordinate pick-up time directly with the host inside your
-                booking.</li>
-              <li><strong>4. In-Person Handover:</strong> Host checks your license, both upload condition photos, and
-                confirm handover.</li>
+              <li data-i18n-html="profile.step1Html"><strong>1. Find on Map:</strong> Filter cars by city, dates, or category and inspect exact pickup spots on the map.</li>
+              <li data-i18n-html="profile.step2Html"><strong>2. Simple 2-Step Checkout:</strong> Choose your dates, review transparent CHF pricing, and reserve in seconds.</li>
+              <li data-i18n-html="profile.step3Html"><strong>3. Direct 1-on-1 Chat:</strong> Coordinate pick-up time directly with the host inside your booking.</li>
+              <li data-i18n-html="profile.step4Html"><strong>4. In-Person Handover:</strong> Host checks your license, both upload condition photos, and confirm handover.</li>
             </ul>
           </div>
         </div>
@@ -543,46 +547,38 @@
     <section id="view-admin" class="view container">
       <div class="view-header">
         <div>
-          <span class="admin-eyebrow">Protected Platform Control</span>
-          <h1>Admin Dashboard</h1>
-          <p class="section-sub">Platform KPIs, user governance, fleet moderation, and booking oversight.</p>
+          <span class="admin-eyebrow" data-i18n="admin.eyebrow">Protected Platform Control</span>
+          <h1 data-i18n="admin.title">Admin Dashboard</h1>
+          <p class="section-sub" data-i18n="admin.subtitle">Platform KPIs, user governance, fleet moderation, and booking oversight.</p>
         </div>
         <div class="header-action-group">
-          <button type="button" class="btn btn-outline" id="btn-admin-refresh">Refresh</button>
-          <button type="button" class="btn btn-danger-outline" id="btn-admin-reset">Reset Demo DB</button>
+          <button type="button" class="btn btn-outline" id="btn-admin-refresh" data-i18n="admin.refresh">Refresh</button>
+          <button type="button" class="btn btn-danger-outline" id="btn-admin-reset" data-i18n="admin.resetDb">Reset Demo DB</button>
         </div>
       </div>
 
       <div id="admin-forbidden" class="empty-state hidden">
-        <h3>403 Forbidden — Administrator Access Required</h3>
-        <p>This section is restricted to accounts with the <strong>admin</strong> role.</p>
-        <button type="button" class="btn btn-primary" id="btn-admin-login-prompt">Log in as Admin</button>
+        <h3 data-i18n="admin.forbiddenTitle">403 Forbidden — Administrator Access Required</h3>
+        <p data-i18n-html="admin.forbiddenHtml">This section is restricted to accounts with the <strong>admin</strong> role.</p>
+        <button type="button" class="btn btn-primary" id="btn-admin-login-prompt" data-i18n="admin.loginPrompt">Log in as Admin</button>
       </div>
 
       <div id="admin-content" class="hidden">
         <div class="kpi-grid kpi-grid-4" id="admin-kpis"></div>
 
         <div class="subtab-bar">
-          <button type="button" class="subtab active" data-admin-tab="users">Users</button>
-          <button type="button" class="subtab" data-admin-tab="vehicles">Vehicles</button>
-          <button type="button" class="subtab" data-admin-tab="bookings">Bookings</button>
+          <button type="button" class="subtab active" data-admin-tab="users" data-i18n="admin.tabUsers">Users</button>
+          <button type="button" class="subtab" data-admin-tab="vehicles" data-i18n="admin.tabVehicles">Vehicles</button>
+          <button type="button" class="subtab" data-admin-tab="bookings" data-i18n="admin.tabBookings">Bookings</button>
         </div>
 
         <div class="panel-card admin-panel active" id="admin-panel-users">
-          <div class="panel-header">
-            <h2>Platform Users</h2>
-          </div>
+          <div class="panel-header"><h2 data-i18n="admin.platformUsers">Platform Users</h2></div>
           <div class="table-wrap">
             <table class="data-table">
               <thead>
                 <tr>
-                  <th>ID</th>
-                  <th>Name &amp; Email</th>
-                  <th>Role</th>
-                  <th>License</th>
-                  <th>Activity</th>
-                  <th>Status</th>
-                  <th>Action</th>
+                  <th data-i18n="host.colId">ID</th><th data-i18n="admin.colNameEmail">Name &amp; Email</th><th data-i18n="admin.colRole">Role</th><th data-i18n="admin.colLicense">License</th><th data-i18n="admin.colActivity">Activity</th><th data-i18n="host.colStatus">Status</th><th data-i18n="admin.colAction">Action</th>
                 </tr>
               </thead>
               <tbody id="admin-users-tbody"></tbody>
@@ -591,21 +587,12 @@
         </div>
 
         <div class="panel-card admin-panel hidden" id="admin-panel-vehicles">
-          <div class="panel-header">
-            <h2>Platform Fleet</h2>
-          </div>
+          <div class="panel-header"><h2 data-i18n="admin.platformFleet">Platform Fleet</h2></div>
           <div class="table-wrap">
             <table class="data-table">
               <thead>
                 <tr>
-                  <th>ID</th>
-                  <th>Vehicle</th>
-                  <th>Owner</th>
-                  <th>Location</th>
-                  <th>Rate</th>
-                  <th>Active Bookings</th>
-                  <th>Status</th>
-                  <th>Actions</th>
+                  <th data-i18n="host.colId">ID</th><th data-i18n="host.colVehicle">Vehicle</th><th data-i18n="admin.colOwner">Owner</th><th data-i18n="admin.colLocation">Location</th><th data-i18n="admin.colRate">Rate</th><th data-i18n="admin.colActiveBookings">Active Bookings</th><th data-i18n="host.colStatus">Status</th><th data-i18n="host.colActions">Actions</th>
                 </tr>
               </thead>
               <tbody id="admin-vehicles-tbody"></tbody>
@@ -615,15 +602,15 @@
 
         <div class="panel-card admin-panel hidden" id="admin-panel-bookings">
           <div class="panel-header">
-            <h2>All Platform Bookings</h2>
+            <h2 data-i18n="admin.allBookings">All Platform Bookings</h2>
             <div class="inline-filter">
-              <label for="admin-booking-status-filter">Status:</label>
+              <label for="admin-booking-status-filter" data-i18n="admin.statusFilter">Status:</label>
               <select id="admin-booking-status-filter">
-                <option value="">All</option>
-                <option value="PENDING">PENDING</option>
-                <option value="CONFIRMED">CONFIRMED</option>
-                <option value="COMPLETED">COMPLETED</option>
-                <option value="CANCELLED">CANCELLED</option>
+                <option value="" data-i18n="trips.all">All</option>
+                <option value="PENDING" data-i18n="status.PENDING">PENDING</option>
+                <option value="CONFIRMED" data-i18n="status.CONFIRMED">CONFIRMED</option>
+                <option value="COMPLETED" data-i18n="status.COMPLETED">COMPLETED</option>
+                <option value="CANCELLED" data-i18n="status.CANCELLED">CANCELLED</option>
               </select>
             </div>
           </div>
@@ -631,14 +618,7 @@
             <table class="data-table">
               <thead>
                 <tr>
-                  <th>Booking</th>
-                  <th>Vehicle</th>
-                  <th>Renter</th>
-                  <th>Host</th>
-                  <th>Dates</th>
-                  <th>Total</th>
-                  <th>Status</th>
-                  <th>Actions</th>
+                  <th data-i18n="host.colBooking">Booking</th><th data-i18n="host.colVehicle">Vehicle</th><th data-i18n="admin.colRenter">Renter</th><th data-i18n="admin.colHost">Host</th><th data-i18n="host.colDates">Dates</th><th data-i18n="admin.colTotal">Total</th><th data-i18n="host.colStatus">Status</th><th data-i18n="host.colActions">Actions</th>
                 </tr>
               </thead>
               <tbody id="admin-bookings-tbody"></tbody>
@@ -651,10 +631,10 @@
 
   <footer class="footer">
     <div class="container footer-inner">
-      <span>&copy; 2026 EasyDrive Switzerland — Modern Peer-to-Peer Car Sharing</span>
+      <span data-i18n="footer.copy">&copy; 2026 EasyDrive Switzerland — Modern Peer-to-Peer Car Sharing</span>
       <div class="footer-links">
-        <a href="/docs" target="_blank" rel="noopener">Swagger API Docs</a>
-        <a href="/api/v1/health" target="_blank" rel="noopener">API Health</a>
+        <a href="/docs" target="_blank" rel="noopener" data-i18n="footer.swagger">Swagger API Docs</a>
+        <a href="/api/v1/health" target="_blank" rel="noopener" data-i18n="footer.health">API Health</a>
       </div>
     </div>
   </footer>
@@ -663,10 +643,10 @@
   <dialog id="booking-dialog" class="modal modal-lg" closedby="any" aria-labelledby="bd-title">
     <div class="modal-header">
       <div>
-        <h2 id="bd-title">Vehicle Details</h2>
+        <h2 id="bd-title" data-i18n="booking.title">Vehicle Details</h2>
         <p id="bd-subtitle" class="modal-subtitle"></p>
       </div>
-      <button type="button" class="icon-close" data-close-dialog="booking-dialog" aria-label="Close">&times;</button>
+      <button type="button" class="icon-close" data-close-dialog="booking-dialog" aria-label="Close" data-i18n-aria-label="booking.close">&times;</button>
     </div>
 
     <div class="modal-body booking-modal-grid">
@@ -679,22 +659,22 @@
         <!-- Exact Car Pickup Location Map -->
         <div class="pickup-map-card">
           <div class="pickup-map-header">
-            <span>📍 Pickup Location</span>
+            <span data-i18n="booking.pickupLocation">📍 Pickup Location</span>
             <strong id="bd-pickup-address">Centralbahnplatz 1, Basel</strong>
           </div>
           <div id="vehicle-detail-map" class="vehicle-detail-map"></div>
         </div>
 
         <div class="availability-box" id="bd-availability-box">
-          <h4>Booked &amp; Blocked Dates</h4>
+          <h4 data-i18n="booking.bookedDates">Booked &amp; Blocked Dates</h4>
           <div id="bd-booked-ranges" class="booked-ranges-list"></div>
         </div>
 
         <!-- Post-Trip Renter Reviews Section -->
         <div class="reviews-box" id="bd-reviews-section">
           <div class="reviews-box-header">
-            <h4>Renter Reviews</h4>
-            <span id="bd-reviews-summary" class="muted-note">No reviews yet</span>
+            <h4 data-i18n="booking.renterReviews">Renter Reviews</h4>
+            <span id="bd-reviews-summary" class="muted-note" data-i18n="booking.noReviewsYet">No reviews yet</span>
           </div>
           <div id="bd-reviews-list" class="reviews-list"></div>
         </div>
@@ -704,15 +684,15 @@
       <div class="booking-form-panel">
         <div id="bd-checkout-form-wrap">
           <!-- Visual 2-Step Indicator -->
-          <div class="checkout-stepper" aria-label="Booking progress">
+          <div class="checkout-stepper" aria-label="Booking progress" data-i18n-aria-label="booking.progressAria">
             <div class="step-pill active" id="step-indicator-1">
               <span class="step-num">1</span>
-              <span>Trip &amp; Price</span>
+              <span data-i18n="booking.step1">Trip &amp; Price</span>
             </div>
             <div class="step-line" aria-hidden="true"></div>
             <div class="step-pill" id="step-indicator-2">
               <span class="step-num">2</span>
-              <span>Confirm &amp; Pay</span>
+              <span data-i18n="booking.step2">Confirm &amp; Pay</span>
             </div>
           </div>
 
@@ -725,59 +705,55 @@
             <div id="bd-step-1" class="checkout-step-pane">
               <div class="field-row-2">
                 <div class="field-group">
-                  <label for="bd-start-date">Pick-up Date</label>
+                  <label for="bd-start-date" data-i18n="booking.pickupDate">Pick-up Date</label>
                   <input type="date" id="bd-start-date" required autofocus />
                 </div>
                 <div class="field-group">
-                  <label for="bd-end-date">Return Date</label>
+                  <label for="bd-end-date" data-i18n="booking.returnDate">Return Date</label>
                   <input type="date" id="bd-end-date" required />
                 </div>
               </div>
 
               <!-- Interactive Visual Availability Calendar -->
-              <div class="avail-calendar" id="bd-calendar-wrap" aria-label="Availability calendar">
+              <div class="avail-calendar" id="bd-calendar-wrap" aria-label="Availability calendar" data-i18n-aria-label="booking.calAria">
                 <div class="cal-header">
-                  <button type="button" class="cal-nav-btn" id="cal-prev-month"
-                    aria-label="Previous month">&lsaquo;</button>
+                  <button type="button" class="cal-nav-btn" id="cal-prev-month" aria-label="Previous month" data-i18n-aria-label="booking.calPrev">&lsaquo;</button>
                   <strong id="cal-month-label">December 2026</strong>
-                  <button type="button" class="cal-nav-btn" id="cal-next-month"
-                    aria-label="Next month">&rsaquo;</button>
+                  <button type="button" class="cal-nav-btn" id="cal-next-month" aria-label="Next month" data-i18n-aria-label="booking.calNext">&rsaquo;</button>
                 </div>
                 <div class="cal-weekdays">
-                  <span>Mo</span><span>Tu</span><span>We</span><span>Th</span><span>Fr</span><span>Sa</span><span>Su</span>
+                  <span data-i18n="booking.wkMo">Mo</span><span data-i18n="booking.wkTu">Tu</span><span data-i18n="booking.wkWe">We</span><span data-i18n="booking.wkTh">Th</span><span data-i18n="booking.wkFr">Fr</span><span data-i18n="booking.wkSa">Sa</span><span data-i18n="booking.wkSu">Su</span>
                 </div>
                 <div class="cal-days-grid" id="cal-days-grid"></div>
                 <div class="cal-legend">
-                  <span><i class="cal-dot cal-dot-selected"></i>Selected</span>
-                  <span><i class="cal-dot cal-dot-booked"></i>Unavailable</span>
+                  <span><i class="cal-dot cal-dot-selected"></i><span data-i18n="booking.calSelected">Selected</span></span>
+                  <span><i class="cal-dot cal-dot-booked"></i><span data-i18n="booking.calUnavailable">Unavailable</span></span>
                 </div>
               </div>
 
               <div class="price-breakdown" id="bd-price-box">
                 <div class="price-row">
-                  <span id="bd-price-formula">Select valid dates to calculate total</span>
+                  <span id="bd-price-formula" data-i18n="booking.selectValidDates">Select valid dates to calculate total</span>
                   <strong id="bd-price-subtotal">—</strong>
                 </div>
                 <div class="price-row price-total">
-                  <span>Total (server-verified)</span>
+                  <span data-i18n="booking.totalVerified">Total (server-verified)</span>
                   <strong id="bd-price-total">CHF 0.00</strong>
                 </div>
               </div>
 
-              <p class="policy-note">
-                🛡️ <strong>Cancellation Policy:</strong> Free 100% refund up to 24h before pick-up; 50% refund within
-                24h.
+              <p class="policy-note" data-i18n-html="booking.policyHtml">
+                🛡️ <strong>Cancellation Policy:</strong> Free 100% refund up to 24h before pick-up; 50% refund within 24h.
               </p>
 
               <div id="bd-overlap-warning" class="alert alert-warning hidden"></div>
 
               <div class="field-group">
-                <label for="bd-notes">Message for Host (optional)</label>
-                <textarea id="bd-notes" rows="2" maxlength="500"
-                  placeholder="e.g., Weekend trip, pick-up at 09:00."></textarea>
+                <label for="bd-notes" data-i18n="booking.notesLabel">Message for Host (optional)</label>
+                <textarea id="bd-notes" rows="2" maxlength="500" placeholder="e.g., Weekend trip, pick-up at 09:00." data-i18n-placeholder="booking.notesPlaceholder"></textarea>
               </div>
 
-              <button type="button" class="btn btn-primary btn-block btn-lg" id="bd-next-step-btn">
+              <button type="button" class="btn btn-primary btn-block btn-lg" id="bd-next-step-btn" data-i18n="booking.continueCheckout">
                 Continue to Checkout &rarr;
               </button>
             </div>
@@ -789,19 +765,19 @@
                   <strong id="bd-step2-dates">Dec 10 → Dec 12</strong>
                   <span id="bd-step2-total" class="step2-total-chip">CHF 150.00</span>
                 </div>
-                <button type="button" class="link-btn" id="bd-back-step-btn">&larr; Edit dates</button>
+                <button type="button" class="link-btn" id="bd-back-step-btn" data-i18n="booking.editDates">&larr; Edit dates</button>
               </div>
 
               <!-- Driver's License Section -->
               <div class="checkout-section-box" id="bd-license-section">
                 <div class="checkout-section-title">
-                  <span>Driver's License</span>
+                  <span data-i18n="booking.dlTitle">Driver's License</span>
                   <span class="status-badge" id="bd-license-status-badge">REQUIRED</span>
                 </div>
 
                 <div id="bd-license-saved-box" class="license-saved-pill hidden">
                   <div>
-                    <strong>Saved in profile:</strong>
+                    <strong data-i18n="booking.dlSavedInProfile">Saved in profile:</strong>
                     <span id="bd-license-saved-text"></span>
                   </div>
                   <img id="bd-license-saved-thumb" class="license-mini-thumb hidden" alt="Saved license thumbnail" />
@@ -810,22 +786,22 @@
                 <div id="bd-license-required-fields" class="stacked-form">
                   <div class="hint-banner hint-banner-compact" id="checkout-license-hint-banner">
                     <span class="hint-banner-icon" aria-hidden="true">🪪</span>
-                    <span>Upload your driver's license in your profile to save time during your next booking.</span>
+                    <span data-i18n="booking.dlHint">Upload your driver's license in your profile to save time during your next booking.</span>
                   </div>
                   <div class="field-group">
-                    <label for="bd-dl-number">Driver's License Number *</label>
-                    <input type="text" id="bd-dl-number" maxlength="80" placeholder="e.g., CH-ZH-123456" />
+                    <label for="bd-dl-number" data-i18n="booking.dlNumberReq">Driver's License Number *</label>
+                    <input type="text" id="bd-dl-number" maxlength="80" placeholder="e.g., CH-ZH-123456" data-i18n-placeholder="booking.dlNumberPlaceholder" />
                   </div>
                   <div class="field-group">
-                    <label for="bd-dl-file">License Photo (optional)</label>
+                    <label for="bd-dl-file" data-i18n="booking.dlPhotoOpt">License Photo (optional)</label>
                     <input type="file" id="bd-dl-file" accept="image/*" />
                   </div>
                   <div class="checkout-license-footer">
                     <label class="checkbox-label">
                       <input type="checkbox" id="bd-dl-save-profile" checked />
-                      <span>Save to profile</span>
+                      <span data-i18n="booking.saveToProfile">Save to profile</span>
                     </label>
-                    <button type="button" class="link-btn" id="btn-checkout-goto-profile">Profile &rarr;</button>
+                    <button type="button" class="link-btn" id="btn-checkout-goto-profile" data-i18n="booking.profileLink">Profile &rarr;</button>
                   </div>
                 </div>
               </div>
@@ -833,60 +809,30 @@
               <!-- Mock Payment Section -->
               <div class="checkout-section-box" id="bd-payment-section">
                 <div class="checkout-section-title">
-                  <span>Payment Details</span>
-                  <span class="spec-pill">Demo Checkout</span>
+                  <span data-i18n="booking.paymentTitle">Payment Details</span>
+                  <span class="spec-pill" data-i18n="booking.demoCheckout">Demo Checkout</span>
                 </div>
                 <div class="field-group">
-                  <label for="bd-cc-name">Cardholder Name *</label>
+                  <label for="bd-cc-name" data-i18n="booking.ccName">Cardholder Name *</label>
                   <input type="text" id="bd-cc-name" required maxlength="120" placeholder="Anna Keller" />
                 </div>
                 <div class="field-group">
-                  <label for="bd-cc-number">Card Number *</label>
-                  <input
-                    type="text"
-                    id="bd-cc-number"
-                    required
-                    inputmode="numeric"
-                    autocomplete="cc-number"
-                    maxlength="23"
-                    pattern="[0-9 ]{13,23}"
-                    title="Enter 13 to 19 digits only"
-                    placeholder="4242 4242 4242 4242"
-                  />
+                  <label for="bd-cc-number" data-i18n="booking.ccNumber">Card Number *</label>
+                  <input type="text" id="bd-cc-number" required maxlength="60" placeholder="4242 4242 4242 4242" />
                 </div>
                 <div class="field-row-2">
                   <div class="field-group">
-                    <label for="bd-cc-expiry">Expiry *</label>
-                    <input
-                      type="text"
-                      id="bd-cc-expiry"
-                      required
-                      inputmode="numeric"
-                      autocomplete="cc-exp"
-                      maxlength="5"
-                      pattern="(0[1-9]|1[0-2])/[0-9]{2}"
-                      title="Enter a valid future expiry in MM/YY format (numbers only)"
-                      placeholder="12/28"
-                    />
+                    <label for="bd-cc-expiry" data-i18n="booking.ccExpiry">Expiry *</label>
+                    <input type="text" id="bd-cc-expiry" required maxlength="20" placeholder="12/28" />
                   </div>
                   <div class="field-group">
-                    <label for="bd-cc-cvc">CVC *</label>
-                    <input
-                      type="text"
-                      id="bd-cc-cvc"
-                      required
-                      inputmode="numeric"
-                      autocomplete="cc-csc"
-                      maxlength="4"
-                      pattern="[0-9]{3,4}"
-                      title="Enter 3 or 4 digits only"
-                      placeholder="123"
-                    />
+                    <label for="bd-cc-cvc" data-i18n="booking.ccCvc">CVC *</label>
+                    <input type="text" id="bd-cc-cvc" required maxlength="10" placeholder="123" />
                   </div>
                 </div>
               </div>
 
-              <button type="submit" class="btn btn-primary btn-block btn-lg" id="bd-submit-btn">
+              <button type="submit" class="btn btn-primary btn-block btn-lg" id="bd-submit-btn" data-i18n="booking.confirmPay">
                 Confirm &amp; Pay
               </button>
             </div>
@@ -896,17 +842,17 @@
         <!-- Payment Success Screen -->
         <div id="bd-payment-success" class="payment-success-screen hidden">
           <div class="success-check-circle" aria-hidden="true">✓</div>
-          <h3>Thank you for your payment!</h3>
-          <p class="success-subtitle">Your reservation is saved and ready for host handover.</p>
+          <h3 data-i18n="booking.successTitle">Thank you for your payment!</h3>
+          <p class="success-subtitle" data-i18n="booking.successSubtitle">Your reservation is saved and ready for host handover.</p>
           <div id="bd-success-summary" class="success-summary-card"></div>
           <div class="success-actions">
-            <button type="button" class="btn btn-primary btn-block" id="btn-success-open-chat">
+            <button type="button" class="btn btn-primary btn-block" id="btn-success-open-chat" data-i18n="booking.chatWithHost">
               Chat with Host
             </button>
-            <button type="button" class="btn btn-outline btn-block" id="btn-success-view-bookings">
+            <button type="button" class="btn btn-outline btn-block" id="btn-success-view-bookings" data-i18n="booking.goToTrips">
               Go to My Trips
             </button>
-            <button type="button" class="btn btn-ghost btn-block" id="btn-success-close">
+            <button type="button" class="btn btn-ghost btn-block" id="btn-success-close" data-i18n="booking.done">
               Done
             </button>
           </div>
@@ -919,12 +865,12 @@
   <dialog id="chat-dialog" class="modal modal-md" closedby="any" aria-labelledby="chat-title">
     <div class="modal-header">
       <div>
-        <h2 id="chat-title">Booking Chat</h2>
+        <h2 id="chat-title" data-i18n="chat.title">Booking Chat</h2>
         <p id="chat-subtitle" class="modal-subtitle"></p>
       </div>
       <div class="header-action-group">
-        <button type="button" class="btn btn-outline btn-sm" id="btn-chat-refresh">Refresh</button>
-        <button type="button" class="icon-close" data-close-dialog="chat-dialog" aria-label="Close">&times;</button>
+        <button type="button" class="btn btn-outline btn-sm" id="btn-chat-refresh" data-i18n="chat.refresh">Refresh</button>
+        <button type="button" class="icon-close" data-close-dialog="chat-dialog" aria-label="Close" data-i18n-aria-label="booking.close">&times;</button>
       </div>
     </div>
     <div class="modal-body chat-modal-body">
@@ -932,9 +878,8 @@
       <div id="chat-messages-list" class="chat-messages-list"></div>
       <form id="chat-form" class="chat-input-form">
         <input type="hidden" id="chat-booking-id" />
-        <input type="text" id="chat-input" required maxlength="1000"
-          placeholder="Write a message to coordinate pick-up..." autocomplete="off" />
-        <button type="submit" class="btn btn-primary" id="chat-send-btn">Send</button>
+        <input type="text" id="chat-input" required maxlength="1000" placeholder="Write a message to coordinate pick-up..." data-i18n-placeholder="chat.placeholder" autocomplete="off" />
+        <button type="submit" class="btn btn-primary" id="chat-send-btn" data-i18n="chat.send">Send</button>
       </form>
     </div>
   </dialog>
@@ -943,30 +888,28 @@
   <dialog id="handover-dialog" class="modal modal-lg" closedby="any" aria-labelledby="ho-title">
     <div class="modal-header">
       <div>
-        <h2 id="ho-title">In-Person Handover Protocol</h2>
+        <h2 id="ho-title" data-i18n="handover.title">In-Person Handover Protocol</h2>
         <p id="ho-subtitle" class="modal-subtitle"></p>
       </div>
-      <button type="button" class="icon-close" data-close-dialog="handover-dialog" aria-label="Close">&times;</button>
+      <button type="button" class="icon-close" data-close-dialog="handover-dialog" aria-label="Close" data-i18n-aria-label="booking.close">&times;</button>
     </div>
     <div class="modal-body">
       <div id="ho-feedback" class="alert hidden"></div>
 
       <div class="auth-tabs" id="ho-phase-tabs">
-        <button type="button" class="auth-tab active" data-ho-phase="CHECK_IN" id="ho-tab-checkin">Check-in
-          (Pick-up)</button>
-        <button type="button" class="auth-tab" data-ho-phase="CHECK_OUT" id="ho-tab-checkout">Check-out
-          (Return)</button>
+        <button type="button" class="auth-tab active" data-ho-phase="CHECK_IN" id="ho-tab-checkin" data-i18n="handover.tabCheckin">Check-in (Pick-up)</button>
+        <button type="button" class="auth-tab" data-ho-phase="CHECK_OUT" id="ho-tab-checkout" data-i18n="handover.tabCheckout">Check-out (Return)</button>
       </div>
 
       <div class="handover-license-card" id="ho-license-card">
         <div class="handover-license-info">
-          <span class="kpi-label">Renter Driver's License</span>
+          <span class="kpi-label" data-i18n="handover.renterDl">Renter Driver's License</span>
           <strong id="ho-renter-license-text">—</strong>
           <img id="ho-renter-license-img" class="license-mini-thumb hidden" alt="Renter driver's license" />
         </div>
         <label class="checkbox-label handover-license-check" id="ho-license-check-label">
           <input type="checkbox" id="ho-license-checked" />
-          <span>Host confirms physical inspection of renter's driver's license</span>
+          <span data-i18n="handover.hostCheckLabel">Host confirms physical inspection of renter's driver's license</span>
         </label>
       </div>
 
@@ -976,37 +919,36 @@
         <input type="hidden" id="ho-booking-id" />
         <div class="field-row-2">
           <div class="field-group">
-            <label for="ho-mileage">Odometer / Mileage (km)</label>
-            <input type="number" id="ho-mileage" min="0" max="2000000" placeholder="e.g., 42850" />
+            <label for="ho-mileage" data-i18n="handover.mileage">Odometer / Mileage (km)</label>
+            <input type="number" id="ho-mileage" min="0" max="2000000" placeholder="e.g., 42850" data-i18n-placeholder="handover.mileagePlaceholder" />
           </div>
           <div class="field-group">
-            <label for="ho-photo-label">Photo Label (optional)</label>
-            <input type="text" id="ho-photo-label" maxlength="120" placeholder="e.g., Odometer, Front Bumper" />
+            <label for="ho-photo-label" data-i18n="handover.photoLabel">Photo Label (optional)</label>
+            <input type="text" id="ho-photo-label" maxlength="120" placeholder="e.g., Odometer, Front Bumper" data-i18n-placeholder="handover.photoLabelPlaceholder" />
           </div>
         </div>
 
         <div class="field-group">
-          <label for="ho-notes">Condition Notes</label>
-          <textarea id="ho-notes" rows="2" maxlength="1000"
-            placeholder="Battery/fuel level, interior, scratches..."></textarea>
+          <label for="ho-notes" data-i18n="handover.notes">Condition Notes</label>
+          <textarea id="ho-notes" rows="2" maxlength="1000" placeholder="Battery/fuel level, interior, scratches..." data-i18n-placeholder="handover.notesPlaceholder"></textarea>
         </div>
 
         <div class="field-group">
-          <label for="ho-photo-file">Upload Photo</label>
+          <label for="ho-photo-file" data-i18n="handover.uploadPhoto">Upload Photo</label>
           <div class="photo-upload-row">
             <input type="file" id="ho-photo-file" accept="image/*" />
-            <button type="button" class="btn btn-outline btn-sm" id="btn-ho-add-photo">+ Upload</button>
+            <button type="button" class="btn btn-outline btn-sm" id="btn-ho-add-photo" data-i18n="handover.uploadBtn">+ Upload</button>
           </div>
         </div>
 
         <div class="handover-photos-section">
-          <h4 style="margin:0 0 8px; font-size:0.86rem;">Uploaded Photos</h4>
+          <h4 style="margin:0 0 8px; font-size:0.86rem;" data-i18n="handover.uploadedPhotos">Uploaded Photos</h4>
           <div id="ho-photos-grid" class="handover-photos-grid"></div>
         </div>
 
         <div class="modal-footer-actions handover-footer-actions">
-          <button type="submit" class="btn btn-outline" id="btn-ho-save">Save Draft</button>
-          <button type="button" class="btn btn-success" id="btn-ho-confirm">Confirm Handover</button>
+          <button type="submit" class="btn btn-outline" id="btn-ho-save" data-i18n="handover.saveDraft">Save Draft</button>
+          <button type="button" class="btn btn-success" id="btn-ho-confirm" data-i18n="handover.confirmBtn">Confirm Handover</button>
         </div>
       </form>
     </div>
@@ -1015,43 +957,42 @@
   <!-- ==================== LOGIN / REGISTER <dialog> ==================== -->
   <dialog id="auth-dialog" class="modal modal-sm" closedby="any" aria-labelledby="auth-dialog-title">
     <div class="modal-header">
-      <h2 id="auth-dialog-title">Welcome to EasyDrive</h2>
-      <button type="button" class="icon-close" data-close-dialog="auth-dialog" aria-label="Close">&times;</button>
+      <h2 id="auth-dialog-title" data-i18n="auth.welcome">Welcome to EasyDrive</h2>
+      <button type="button" class="icon-close" data-close-dialog="auth-dialog" aria-label="Close" data-i18n-aria-label="booking.close">&times;</button>
     </div>
     <div class="modal-body">
       <div class="auth-tabs">
-        <button type="button" class="auth-tab active" data-auth-tab="login">Log in</button>
-        <button type="button" class="auth-tab" data-auth-tab="register">Create Account</button>
+        <button type="button" class="auth-tab active" data-auth-tab="login" data-i18n="auth.tabLogin">Log in</button>
+        <button type="button" class="auth-tab" data-auth-tab="register" data-i18n="auth.tabRegister">Create Account</button>
       </div>
 
       <div id="auth-feedback" class="alert hidden"></div>
 
       <form id="login-form" class="stacked-form">
         <div class="field-group">
-          <label for="login-email">Email</label>
+          <label for="login-email" data-i18n="auth.email">Email</label>
           <input type="email" id="login-email" required placeholder="anna.keller@example.ch" autocomplete="username" />
         </div>
         <div class="field-group">
-          <label for="login-password">Password</label>
-          <input type="password" id="login-password" required placeholder="Enter your password"
-            autocomplete="current-password" />
+          <label for="login-password" data-i18n="auth.password">Password</label>
+          <input type="password" id="login-password" required placeholder="Enter your password" data-i18n-placeholder="auth.passwordPlaceholder" autocomplete="current-password" />
         </div>
-        <button type="submit" class="btn btn-primary btn-block btn-lg">Log in</button>
+        <button type="submit" class="btn btn-primary btn-block btn-lg" data-i18n="auth.tabLogin">Log in</button>
 
         <details class="demo-credentials-details">
-          <summary>Quick Demo Sign-In</summary>
+          <summary data-i18n="auth.quickDemo">Quick Demo Sign-In</summary>
           <div class="demo-chip-grid">
             <button type="button" class="demo-chip" data-demo-email="anna.keller@example.ch">
-              <strong>Anna Keller</strong><span>User · No License</span>
+              <strong>Anna Keller</strong><span data-i18n="auth.demoNoLicense">User · No License</span>
             </button>
             <button type="button" class="demo-chip" data-demo-email="lukas.meier@example.ch">
-              <strong>Lukas Meier</strong><span>Host · Licensed</span>
+              <strong>Lukas Meier</strong><span data-i18n="auth.demoHostLicensed">Host · Licensed</span>
             </button>
             <button type="button" class="demo-chip" data-demo-email="elena.rossi@example.ch">
-              <strong>Elena Rossi</strong><span>Host · Licensed</span>
+              <strong>Elena Rossi</strong><span data-i18n="auth.demoHostLicensed">Host · Licensed</span>
             </button>
             <button type="button" class="demo-chip demo-chip-admin" data-demo-email="admin@easydrive.ch">
-              <strong>Admin User</strong><span>Admin</span>
+              <strong>Admin User</strong><span data-i18n="auth.demoAdminRole">Admin</span>
             </button>
           </div>
         </details>
@@ -1059,23 +1000,22 @@
 
       <form id="register-form" class="stacked-form hidden">
         <div class="field-group">
-          <label for="reg-name">Full Name</label>
+          <label for="reg-name" data-i18n="auth.fullName">Full Name</label>
           <input type="text" id="reg-name" required minlength="2" placeholder="Sophie Brunner" autocomplete="name" />
         </div>
         <div class="field-group">
-          <label for="reg-email">Email Address</label>
+          <label for="reg-email" data-i18n="auth.emailAddress">Email Address</label>
           <input type="email" id="reg-email" required placeholder="sophie.brunner@example.ch" autocomplete="email" />
         </div>
         <div class="field-group">
-          <label for="reg-password">Password (min. 6 characters)</label>
-          <input type="password" id="reg-password" required minlength="6" placeholder="Create a secure password"
-            autocomplete="new-password" />
+          <label for="reg-password" data-i18n="auth.passwordMin">Password (min. 6 characters)</label>
+          <input type="password" id="reg-password" required minlength="6" placeholder="Create a secure password" data-i18n-placeholder="auth.passwordCreatePlaceholder" autocomplete="new-password" />
         </div>
         <div class="field-group">
-          <label for="reg-dl-number">Driver's License Number (optional)</label>
-          <input type="text" id="reg-dl-number" maxlength="80" placeholder="Optional — can be added later" />
+          <label for="reg-dl-number" data-i18n="auth.dlOptional">Driver's License Number (optional)</label>
+          <input type="text" id="reg-dl-number" maxlength="80" placeholder="Optional — can be added later" data-i18n-placeholder="auth.dlPlaceholder" />
         </div>
-        <button type="submit" class="btn btn-primary btn-block btn-lg">Create Account</button>
+        <button type="submit" class="btn btn-primary btn-block btn-lg" data-i18n="auth.tabRegister">Create Account</button>
       </form>
     </div>
   </dialog>
@@ -1083,8 +1023,8 @@
   <!-- ==================== ADD / EDIT VEHICLE <dialog> ==================== -->
   <dialog id="vehicle-dialog" class="modal modal-md" closedby="any" aria-labelledby="vd-title">
     <div class="modal-header">
-      <h2 id="vd-title">List a New Vehicle</h2>
-      <button type="button" class="icon-close" data-close-dialog="vehicle-dialog" aria-label="Close">&times;</button>
+      <h2 id="vd-title" data-i18n="vehicle.listNewTitle">List a New Vehicle</h2>
+      <button type="button" class="icon-close" data-close-dialog="vehicle-dialog" aria-label="Close" data-i18n-aria-label="booking.close">&times;</button>
     </div>
     <div class="modal-body">
       <div id="vd-feedback" class="alert hidden"></div>
@@ -1092,98 +1032,96 @@
         <input type="hidden" id="vd-vehicle-id" />
         <div class="field-row-2">
           <div class="field-group">
-            <label for="vd-make">Make *</label>
-            <input type="text" id="vd-make" required placeholder="e.g., VW, Tesla, BMW" />
+            <label for="vd-make" data-i18n="vehicle.make">Make *</label>
+            <input type="text" id="vd-make" required placeholder="e.g., VW, Tesla, BMW" data-i18n-placeholder="vehicle.makePlaceholder" />
           </div>
           <div class="field-group">
-            <label for="vd-model">Model *</label>
-            <input type="text" id="vd-model" required placeholder="e.g., ID.4 Pro" />
+            <label for="vd-model" data-i18n="vehicle.model">Model *</label>
+            <input type="text" id="vd-model" required placeholder="e.g., ID.4 Pro" data-i18n-placeholder="vehicle.modelPlaceholder" />
           </div>
         </div>
         <div class="field-row-3">
           <div class="field-group">
-            <label for="vd-year">Year *</label>
+            <label for="vd-year" data-i18n="vehicle.year">Year *</label>
             <input type="number" id="vd-year" required min="1990" max="2030" value="2024" />
           </div>
           <div class="field-group">
-            <label for="vd-plate">License Plate *</label>
+            <label for="vd-plate" data-i18n="vehicle.plate">License Plate *</label>
             <input type="text" id="vd-plate" required minlength="3" placeholder="BS-12345" />
           </div>
           <div class="field-group">
-            <label for="vd-location">City *</label>
+            <label for="vd-location" data-i18n="vehicle.city">City *</label>
             <input type="text" id="vd-location" list="swiss-cities" required minlength="2" placeholder="Basel" />
           </div>
         </div>
         <div class="field-group">
-          <label for="vd-pickup-address">Pickup Street Address (click map or geocode)</label>
+          <label for="vd-pickup-address" data-i18n="vehicle.pickupAddress">Pickup Street Address (click map or geocode)</label>
           <div class="photo-upload-row">
-            <input type="text" id="vd-pickup-address" maxlength="160"
-              placeholder="e.g., Centralbahnplatz 1, 4051 Basel" />
-            <button type="button" class="btn btn-outline btn-sm" id="btn-vd-geocode">Find on Map</button>
+            <input type="text" id="vd-pickup-address" maxlength="160" placeholder="e.g., Centralbahnplatz 1, 4051 Basel" data-i18n-placeholder="vehicle.pickupPlaceholder" />
+            <button type="button" class="btn btn-outline btn-sm" id="btn-vd-geocode" data-i18n="vehicle.findOnMap">Find on Map</button>
           </div>
           <input type="hidden" id="vd-latitude" />
           <input type="hidden" id="vd-longitude" />
           <div id="vd-picker-map" class="vd-picker-map"></div>
-          <span class="muted-note" id="vd-coords-label">Click anywhere on the map to set exact pickup pin.</span>
+          <span class="muted-note" id="vd-coords-label" data-i18n="vehicle.coordsDefault">Click anywhere on the map to set exact pickup pin.</span>
         </div>
         <div class="field-group">
-          <label for="vd-photos-file">Vehicle Photos (upload multiple images)</label>
+          <label for="vd-photos-file" data-i18n="vehicle.photos">Vehicle Photos (upload multiple images)</label>
           <input type="file" id="vd-photos-file" accept="image/*" multiple />
           <div id="vd-photos-preview" class="vd-photos-preview"></div>
         </div>
         <div class="field-row-3">
           <div class="field-group">
-            <label for="vd-category">Category</label>
+            <label for="vd-category" data-i18n="vehicle.category">Category</label>
             <select id="vd-category">
-              <option value="Electric">Electric</option>
-              <option value="Compact" selected>Compact</option>
-              <option value="Combi">Combi</option>
-              <option value="SUV">SUV</option>
-              <option value="Convertible">Convertible</option>
-              <option value="Sports">Sports</option>
-              <option value="Sedan">Sedan</option>
-              <option value="Van">Van</option>
+              <option value="Electric" data-i18n="cat.Electric">Electric</option>
+              <option value="Compact" selected data-i18n="cat.Compact">Compact</option>
+              <option value="Combi" data-i18n="cat.Combi">Combi</option>
+              <option value="SUV" data-i18n="cat.SUV">SUV</option>
+              <option value="Convertible" data-i18n="cat.Convertible">Convertible</option>
+              <option value="Sports" data-i18n="cat.Sports">Sports</option>
+              <option value="Sedan" data-i18n="cat.Sedan">Sedan</option>
+              <option value="Van" data-i18n="cat.Van">Van</option>
             </select>
           </div>
           <div class="field-group">
-            <label for="vd-transmission">Transmission</label>
+            <label for="vd-transmission" data-i18n="vehicle.transmission">Transmission</label>
             <select id="vd-transmission">
-              <option value="automatic">Automatic</option>
-              <option value="manual">Manual</option>
+              <option value="automatic" data-i18n="trans.automatic">Automatic</option>
+              <option value="manual" data-i18n="trans.manual">Manual</option>
             </select>
           </div>
           <div class="field-group">
-            <label for="vd-fuel">Fuel Type</label>
+            <label for="vd-fuel" data-i18n="vehicle.fuelType">Fuel Type</label>
             <select id="vd-fuel">
-              <option value="electric">Electric</option>
-              <option value="hybrid">Hybrid</option>
-              <option value="petrol">Petrol</option>
-              <option value="diesel">Diesel</option>
+              <option value="electric" data-i18n="fuel.electric">Electric</option>
+              <option value="hybrid" data-i18n="fuel.hybrid">Hybrid</option>
+              <option value="petrol" data-i18n="fuel.petrol">Petrol</option>
+              <option value="diesel" data-i18n="fuel.diesel">Diesel</option>
             </select>
           </div>
         </div>
         <div class="field-row-2">
           <div class="field-group">
-            <label for="vd-seats">Seats (1–9) *</label>
+            <label for="vd-seats" data-i18n="vehicle.seatsLabel">Seats (1–9) *</label>
             <input type="number" id="vd-seats" required min="1" max="9" value="5" />
           </div>
           <div class="field-group">
-            <label for="vd-rate">Daily Rate (CHF) *</label>
+            <label for="vd-rate" data-i18n="vehicle.dailyRate">Daily Rate (CHF) *</label>
             <input type="number" id="vd-rate" required min="1" step="0.5" placeholder="75.00" />
           </div>
         </div>
         <div class="field-group">
-          <label for="vd-description">Description</label>
-          <textarea id="vd-description" rows="2" maxlength="600"
-            placeholder="Highlight range, pickup spot, winter tires..."></textarea>
+          <label for="vd-description" data-i18n="vehicle.description">Description</label>
+          <textarea id="vd-description" rows="2" maxlength="600" placeholder="Highlight range, pickup spot, winter tires..." data-i18n-placeholder="vehicle.descPlaceholder"></textarea>
         </div>
         <label class="checkbox-label">
           <input type="checkbox" id="vd-active" checked />
-          <span>Listing is active and available for search &amp; booking</span>
+          <span data-i18n="vehicle.activeLabel">Listing is active and available for search &amp; booking</span>
         </label>
         <div class="modal-footer-actions">
-          <button type="button" class="btn btn-outline" data-close-dialog="vehicle-dialog">Cancel</button>
-          <button type="submit" class="btn btn-primary" id="vd-submit-btn">Save Vehicle</button>
+          <button type="button" class="btn btn-outline" data-close-dialog="vehicle-dialog" data-i18n="vehicle.cancel">Cancel</button>
+          <button type="submit" class="btn btn-primary" id="vd-submit-btn" data-i18n="vehicle.save">Save Vehicle</button>
         </div>
       </form>
     </div>
@@ -1193,10 +1131,10 @@
   <dialog id="review-dialog" class="modal modal-sm" closedby="any" aria-labelledby="rv-title">
     <div class="modal-header">
       <div>
-        <h2 id="rv-title">Rate Your Trip</h2>
+        <h2 id="rv-title" data-i18n="review.title">Rate Your Trip</h2>
         <p id="rv-subtitle" class="modal-subtitle"></p>
       </div>
-      <button type="button" class="icon-close" data-close-dialog="review-dialog" aria-label="Close">&times;</button>
+      <button type="button" class="icon-close" data-close-dialog="review-dialog" aria-label="Close" data-i18n-aria-label="booking.close">&times;</button>
     </div>
     <div class="modal-body">
       <div id="rv-feedback" class="alert hidden"></div>
@@ -1204,8 +1142,8 @@
         <input type="hidden" id="rv-booking-id" />
         <input type="hidden" id="rv-rating" value="5" />
         <div class="field-group">
-          <label>Your Rating</label>
-          <div class="star-picker" id="rv-star-picker" role="radiogroup" aria-label="Star rating">
+          <label data-i18n="review.yourRating">Your Rating</label>
+          <div class="star-picker" id="rv-star-picker" role="radiogroup" aria-label="Star rating" data-i18n-aria-label="review.ratingAria">
             <button type="button" class="star-btn active" data-star="1" aria-label="1 star">★</button>
             <button type="button" class="star-btn active" data-star="2" aria-label="2 stars">★</button>
             <button type="button" class="star-btn active" data-star="3" aria-label="3 stars">★</button>
@@ -1214,11 +1152,10 @@
           </div>
         </div>
         <div class="field-group">
-          <label for="rv-comment">Review Comment (optional)</label>
-          <textarea id="rv-comment" rows="3" maxlength="800"
-            placeholder="How was the car, cleanliness, and handover with the host?"></textarea>
+          <label for="rv-comment" data-i18n="review.comment">Review Comment (optional)</label>
+          <textarea id="rv-comment" rows="3" maxlength="800" placeholder="How was the car, cleanliness, and handover with the host?" data-i18n-placeholder="review.commentPlaceholder"></textarea>
         </div>
-        <button type="submit" class="btn btn-primary btn-block" id="rv-submit-btn">Submit Review</button>
+        <button type="submit" class="btn btn-primary btn-block" id="rv-submit-btn" data-i18n="review.submit">Submit Review</button>
       </form>
     </div>
   </dialog>
@@ -1227,11 +1164,10 @@
   <dialog id="block-dates-dialog" class="modal modal-sm" closedby="any" aria-labelledby="blk-title">
     <div class="modal-header">
       <div>
-        <h2 id="blk-title">Manage Availability</h2>
+        <h2 id="blk-title" data-i18n="block.title">Manage Availability</h2>
         <p id="blk-subtitle" class="modal-subtitle"></p>
       </div>
-      <button type="button" class="icon-close" data-close-dialog="block-dates-dialog"
-        aria-label="Close">&times;</button>
+      <button type="button" class="icon-close" data-close-dialog="block-dates-dialog" aria-label="Close" data-i18n-aria-label="booking.close">&times;</button>
     </div>
     <div class="modal-body">
       <div id="blk-feedback" class="alert hidden"></div>
@@ -1239,29 +1175,28 @@
         <input type="hidden" id="blk-vehicle-id" />
         <div class="field-row-2">
           <div class="field-group">
-            <label for="blk-start-date">From *</label>
+            <label for="blk-start-date" data-i18n="block.from">From *</label>
             <input type="date" id="blk-start-date" required />
           </div>
           <div class="field-group">
-            <label for="blk-end-date">Until *</label>
+            <label for="blk-end-date" data-i18n="block.until">Until *</label>
             <input type="date" id="blk-end-date" required />
           </div>
         </div>
         <div class="field-group">
-          <label for="blk-reason">Reason (optional)</label>
-          <input type="text" id="blk-reason" maxlength="160" placeholder="e.g., Personal weekend trip, maintenance" />
+          <label for="blk-reason" data-i18n="block.reason">Reason (optional)</label>
+          <input type="text" id="blk-reason" maxlength="160" placeholder="e.g., Personal weekend trip, maintenance" data-i18n-placeholder="block.reasonPlaceholder" />
         </div>
-        <button type="submit" class="btn btn-primary btn-block">Block Selected Dates</button>
+        <button type="submit" class="btn btn-primary btn-block" data-i18n="block.submit">Block Selected Dates</button>
       </form>
       <hr class="section-divider" style="margin:1rem 0;" />
-      <h4 style="margin:0 0 0.5rem; font-size:0.84rem;">Currently Blocked Dates</h4>
+      <h4 style="margin:0 0 0.5rem; font-size:0.84rem;" data-i18n="block.currentlyBlocked">Currently Blocked Dates</h4>
       <div id="blk-existing-list" class="blk-existing-list"></div>
     </div>
   </dialog>
 
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
-  <script src="/static/i18n.js?v=2"></script>
-  <script src="/static/app.js?v=20261218d"></script>
+  <script src="/static/i18n.js?v=1"></script>
+  <script src="/static/app.js?v=20261218i18n"></script>
 </body>
-
 </html>
