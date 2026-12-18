@@ -3,7 +3,7 @@
 **Current stage:** Final Release — Complete Full-Stack Web Application (Milestones 1, 2, and 3 integrated: FastAPI + Dual-Mode Supabase PostgreSQL / Local SQLite + Interactive Multi-Language Web UI + Proximity Map Search + Role- & Object-Level Access Control + Docker & Render Deployment).
 
 - **Group Presentation Recording (≤ 20 min):** `[Add accessible Moodle / OneDrive / SwitchTube recording link before submission]`
-- **Live Cloud Deployment (Optional — Render Free Tier + Supabase):** `[Add your Render URL here]` *(Note: Render Free Tier spins down after inactivity; the first page load may take ~30–50 seconds.)*
+- **Live Cloud Deployment (Render Free Tier + Supabase):** https://web-based-applications-project.onrender.com/ *(Note: Render Free Tier spins down after inactivity; the first page load may take ~30–50 seconds.)*
 
 ---
 
@@ -195,9 +195,10 @@ docker run --rm -p 8000:8000 -v easydrive_data:/data easydrive
 
 ### 3. Cloud Deployment (Render Free Tier + Supabase PostgreSQL)
 
-EasyDrive is deployed using **Render** (web hosting) and **Supabase** (managed PostgreSQL database), while keeping all business logic in [`app/services.py`](app/services.py) and parameterized SQL queries in [`app/storage.py`](app/storage.py):
+EasyDrive is live at **https://web-based-applications-project.onrender.com/** using **Render** (web hosting) and **Supabase** (managed PostgreSQL database), while keeping all business logic in [`app/services.py`](app/services.py) and parameterized SQL queries in [`app/storage.py`](app/storage.py):
 
 - When `DATABASE_URL` is set to our Supabase PostgreSQL Session Pooler URI (see [`.env.example`](.env.example) and [`render.yaml`](render.yaml)), EasyDrive automatically initializes all 9 tables and persists all data in **Supabase PostgreSQL**.
+- **Independent Environments (Shared Initial Seed):** Both the live Render deployment and local/GitHub Codespaces start from the exact same initial seed data in [`docs/sample-data/`](docs/sample-data/) (8 vehicles, 5 demo accounts, 4 sample bookings). After startup, each environment persists changes independently: data created on Render stays permanently in **Supabase** (surviving Render restarts), while local/Codespaces runs against its own isolated **SQLite (`data/easydrive.db`)** so grading or local testing never interferes with the live deployment.
 - **Note (Render Free Tier Cold Start):** Because the live deployment runs on Render's **free tier**, the web service spins down after inactivity. The **initial page load may take ~30–50 seconds** while the container starts up again.
 
 ---
