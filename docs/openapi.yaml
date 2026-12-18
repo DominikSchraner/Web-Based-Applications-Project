@@ -172,8 +172,8 @@ paths:
       tags:
       - Vehicles
       summary: Get Vehicles
-      description: List available vehicles with optional city, date-range, category,
-        price, and specification filters.
+      description: List available vehicles with optional city, proximity (Haversine
+        distance), date-range, category, price, and specification filters.
       operationId: get_vehicles_api_v1_vehicles_get
       parameters:
       - name: location
@@ -311,6 +311,43 @@ paths:
           description: Free-text search across make, model, city, specs
           title: Q
         description: Free-text search across make, model, city, specs
+      - name: near_lat
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: number
+            maximum: 90.0
+            minimum: -90.0
+          - type: 'null'
+          description: Latitude for nearest-car proximity search
+          title: Near Lat
+        description: Latitude for nearest-car proximity search
+      - name: near_lng
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: number
+            maximum: 180.0
+            minimum: -180.0
+          - type: 'null'
+          description: Longitude for nearest-car proximity search
+          title: Near Lng
+        description: Longitude for nearest-car proximity search
+      - name: radius_km
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: number
+            exclusiveMinimum: 0
+          - type: 'null'
+          description: Optional preferred radius in km (falls back to nearest cars
+            if none inside radius)
+          title: Radius Km
+        description: Optional preferred radius in km (falls back to nearest cars if
+          none inside radius)
       responses:
         '200':
           description: Successful Response
@@ -670,7 +707,8 @@ paths:
       tags:
       - Bookings
       summary: Get Booking
-      description: Inspect a specific booking by ID.
+      description: Inspect a specific booking by ID (restricted to renter, vehicle
+        owner, or admin — OWASP API1).
       operationId: get_booking_api_v1_bookings__booking_id__get
       parameters:
       - name: booking_id
@@ -1277,6 +1315,10 @@ components:
           type: boolean
           title: Is Active
           default: true
+        is_host:
+          type: boolean
+          title: Is Host
+          default: false
         drivers_license_number:
           anyOf:
           - type: string
@@ -2124,6 +2166,10 @@ components:
           type: boolean
           title: Is Active
           default: true
+        is_host:
+          type: boolean
+          title: Is Host
+          default: false
         drivers_license_number:
           anyOf:
           - type: string
@@ -2319,6 +2365,11 @@ components:
           type: integer
           title: Reviews Count
           default: 0
+        distance_km:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: Distance Km
       type: object
       required:
       - owner_id

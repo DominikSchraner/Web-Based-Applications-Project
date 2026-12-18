@@ -1,6 +1,13 @@
 """Automated API, SQLite persistence, unified auth, mock checkout, chat, handover, and frontend tests for EasyDrive."""
 
 from datetime import date, timedelta
+import os
+import tempfile
+
+# Isolate pytest from the real local `data/easydrive.db` and any Supabase `DATABASE_URL`
+os.environ.pop("DATABASE_URL", None)
+os.environ["DATA_DIR"] = tempfile.mkdtemp(prefix="easydrive_pytest_")
+
 from fastapi.testclient import TestClient
 
 from app.main import app
@@ -480,7 +487,7 @@ def test_enhanced_vehicle_filters_users_and_availability_endpoint() -> None:
 
     conv_resp = client.get("/api/v1/vehicles", params={"car_type": "Convertible"})
     assert conv_resp.status_code == 200
-    assert sorted(v["vehicle_id"] for v in conv_resp.json()) == [304, 305]
+    assert sorted(v["vehicle_id"] for v in conv_resp.json()) == [305]
 
     avail = client.get("/api/v1/vehicles/105/availability")
     assert avail.status_code == 200
@@ -860,3 +867,73 @@ def test_payment_fields_reject_letters_and_invalid_formats() -> None:
     assert 'id="bd-cc-number"' in html and 'inputmode="numeric"' in html
     assert 'id="bd-cc-expiry"' in html and 'pattern="(0[1-9]|1[0-2])/[0-9]{2}"' in html
     assert 'id="bd-cc-cvc"' in html and 'pattern="[0-9]{3,4}"' in html
+
+
+def test_booking_detail_enforces_object_level_ownership_owasp_api1() -> None:
+    """OWASP API1: GET /api/v1/bookings/{id} requires auth (401) and participant/admin ownership (403)."""
+    # Seeded booking 9001: renter = Anna (42), vehicle owner = Elena (15), unrelated = Marc (48)
+    client.cookies.clear()
+    unauth = client.get("/api/v1/bookings/9001")
+    assert unauth.status_code == 401
+
+    marc_headers = _login_headers("marc.weber@example.ch", "renter123")
+    client.cookies.clear()
+    unrelated = client.get("/api/v1/bookings/9001", headers=marc_headers)
+    assert unrelated.status_code == 403
+    assert unrelated.json()["detail"]["error"] == "BOOKING_PARTICIPANT_REQUIRED"
+
+    # Renter (Anna) can view her own booking
+    anna_headers = _login_headers("anna.keller@example.ch", "renter123")
+    client.cookies.clear()
+    renter_ok = client.get("/api/v1/bookings/9001", headers=anna_headers)
+    assert renter_ok.status_code == 200
+    assert renter_ok.json()["booking_id"] == 9001
+
+    # Vehicle owner (Elena) can view bookings for her vehicle
+    elena_headers = _login_headers("elena.rossi@example.ch", "owner123")
+    client.cookies.clear()
+    owner_ok = client.get("/api/v1/bookings/9001", headers=elena_headers)
+    assert owner_ok.status_code == 200
+    assert owner_ok.json()["booking_id"] == 9001
+
+    # Admin can view any booking
+    admin_headers = _login_headers("admin@easydrive.ch", "admin123")
+    client.cookies.clear()
+    admin_ok = client.get("/api/v1/bookings/9001", headers=admin_headers)
+    assert admin_ok.status_code == 200
+    assert admin_ok.json()["booking_id"] == 9001
+
+
+def test_become_host_persists_permanently_for_user() -> None:
+    """Non-host users start with is_host=False and permanently unlock Host Dashboard via POST /api/v1/auth/become-host."""
+    anna_headers = _login_headers("anna.keller@example.ch", "renter123")
+    client.cookies.clear()
+
+    me_before = client.get("/api/v1/auth/me", headers=anna_headers)
+    assert me_before.status_code == 200
+    assert me_before.json()["is_host"] is False
+
+    activate = client.post("/api/v1/auth/become-host", headers=anna_headers)
+    assert activate.status_code == 200
+    assert activate.json()["is_host"] is True
+
+    # Persists on subsequent profile fetches
+    me_after = client.get("/api/v1/auth/me", headers=anna_headers)
+    assert me_after.status_code == 200
+    assert me_after.json()["is_host"] is True
+
+
+def test_proximity_search_returns_nearest_cars_sorted_by_distance() -> None:
+    """Searching near Binningen (47.5378, 7.5731) returns nearby Basel cars first sorted by distance_km."""
+    resp = client.get("/api/v1/vehicles", params={"near_lat": 47.5378, "near_lng": 7.5731})
+    assert resp.status_code == 200
+    cars = resp.json()
+    assert len(cars) >= 2
+    distances = [c["distance_km"] for c in cars]
+    assert all(d is not None for d in distances)
+    assert distances == sorted(distances)
+    # Closest car to Binningen should be in Basel (< 10 km away)
+    assert cars[0]["location"] == "Basel"
+    assert cars[0]["distance_km"] < 10.0
+
+

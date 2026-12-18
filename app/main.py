@@ -111,11 +111,18 @@ def require_admin(current_user: Dict[str, Any] = Depends(get_current_user)) -> D
     return current_user
 
 
-def _set_session_cookie(response: Response, token: str) -> None:
+def _is_https_request(request: Request) -> bool:
+    """Detect HTTPS directly or behind a TLS-terminating reverse proxy (e.g., Render)."""
+    forwarded_proto = request.headers.get("x-forwarded-proto", "").split(",")[0].strip().lower()
+    return request.url.scheme == "https" or forwarded_proto == "https"
+
+
+def _set_session_cookie(response: Response, token: str, request: Request) -> None:
     response.set_cookie(
         key=SESSION_COOKIE_NAME,
         value=token,
         httponly=True,
+        secure=_is_https_request(request),
         samesite="lax",
         max_age=SESSION_TTL_DAYS * 24 * 60 * 60,
         path="/",
@@ -174,18 +181,18 @@ def get_users() -> List[dict]:
     status_code=status.HTTP_201_CREATED,
     tags=["Auth"],
 )
-def register_endpoint(payload: RegisterRequest, response: Response) -> dict:
+def register_endpoint(payload: RegisterRequest, request: Request, response: Response) -> dict:
     """Register a unified user account (can both rent cars and list own vehicles)."""
     result = services.register_user(payload)
-    _set_session_cookie(response, result["access_token"])
+    _set_session_cookie(response, result["access_token"], request)
     return result
 
 
 @app.post("/api/v1/auth/login", response_model=AuthResponse, tags=["Auth"])
-def login_endpoint(payload: LoginRequest, response: Response) -> dict:
+def login_endpoint(payload: LoginRequest, request: Request, response: Response) -> dict:
     """Authenticate an existing account with email & password and issue a session token + cookie."""
     result = services.login_user(payload)
-    _set_session_cookie(response, result["access_token"])
+    _set_session_cookie(response, result["access_token"], request)
     return result
 
 
@@ -243,8 +250,11 @@ def get_vehicles(
     max_daily_rate: Optional[float] = Query(default=None, gt=0, description="Maximum daily rate in CHF"),
     owner_id: Optional[int] = Query(default=None, description="Filter by vehicle owner_id"),
     q: Optional[str] = Query(default=None, description="Free-text search across make, model, city, specs"),
+    near_lat: Optional[float] = Query(default=None, ge=-90.0, le=90.0, description="Latitude for nearest-car proximity search"),
+    near_lng: Optional[float] = Query(default=None, ge=-180.0, le=180.0, description="Longitude for nearest-car proximity search"),
+    radius_km: Optional[float] = Query(default=None, gt=0, description="Optional preferred radius in km (falls back to nearest cars if none inside radius)"),
 ) -> List[dict]:
-    """List available vehicles with optional city, date-range, category, price, and specification filters."""
+    """List available vehicles with optional city, proximity (Haversine distance), date-range, category, price, and specification filters."""
     return services.list_available_vehicles(
         location=location,
         start_date=start_date,
@@ -259,6 +269,9 @@ def get_vehicles(
         max_daily_rate=max_daily_rate,
         owner_id=owner_id,
         q=q,
+        near_lat=near_lat,
+        near_lng=near_lng,
+        radius_km=radius_km,
     )
 
 
@@ -388,9 +401,12 @@ def get_bookings(
 
 
 @app.get("/api/v1/bookings/{booking_id}", response_model=Booking, tags=["Bookings"])
-def get_booking(booking_id: int) -> dict:
-    """Inspect a specific booking by ID."""
-    return services.get_booking_by_id(booking_id)
+def get_booking(
+    booking_id: int,
+    current_user: Dict[str, Any] = Depends(get_current_user),
+) -> dict:
+    """Inspect a specific booking by ID (restricted to renter, vehicle owner, or admin — OWASP API1)."""
+    return services.get_booking_by_id(booking_id, current_user=current_user)
 
 
 @app.patch("/api/v1/bookings/{booking_id}", response_model=Booking, tags=["Bookings"])

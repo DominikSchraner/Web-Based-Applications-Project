@@ -48,11 +48,18 @@ html {
 
 body {
   margin: 0;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
   font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   color: var(--ink);
   background: var(--surface);
   line-height: 1.55;
   -webkit-font-smoothing: antialiased;
+}
+
+main {
+  flex: 1 0 auto;
 }
 
 h1, h2, h3, h4, .brand-text {
@@ -450,6 +457,11 @@ h1, h2, h3, h4, .brand-text {
 
 .view.active {
   display: block;
+}
+
+.view.container {
+  padding-top: 2rem;
+  padding-bottom: 5rem;
 }
 
 /* ==================== MODERN TITLE PAGE HERO (EasyClubWeb-style) ==================== */
@@ -1878,8 +1890,9 @@ dialog::backdrop {
 
 /* Footer */
 .footer {
+  margin-top: auto;
   border-top: 1px solid var(--border);
-  padding: 1.5rem 0;
+  padding: 1.75rem 0;
   background: var(--surface-subtle);
   font-size: 0.84rem;
   color: var(--ink-muted);
@@ -2146,6 +2159,111 @@ dialog::backdrop {
   color: #94a3b8;
   text-decoration: line-through;
   cursor: not-allowed;
+}
+
+.cal-day.is-past {
+  color: #cbd5e1;
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.cal-nav-btn:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+/* Proximity search banner & distance badges */
+.near-search-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.65rem 1rem;
+  margin-bottom: 1rem;
+  background: var(--brand-soft);
+  color: var(--brand-dark);
+  border: 1px solid #bfdbfe;
+  border-radius: var(--radius-md);
+  font-size: 0.9rem;
+  font-weight: 500;
+}
+
+.distance-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.12rem 0.5rem;
+  border-radius: 999px;
+  background: var(--brand-soft);
+  color: var(--brand-dark);
+  font-size: 0.75rem;
+  font-weight: 600;
+  margin-left: 0.35rem;
+}
+
+.search-origin-pin {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #2563eb;
+  border: 3px solid #ffffff;
+  box-shadow: 0 2px 8px rgba(37, 99, 235, 0.55);
+}
+
+/* Simplified My Trips list */
+#view-bookings.container {
+  max-width: 960px;
+}
+
+#view-bookings .pill-filter-row {
+  margin-bottom: 1.35rem;
+}
+
+.bookings-list-simple {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  width: 100%;
+}
+
+.bookings-list-simple .booking-card {
+  padding: 1.35rem 1.5rem;
+  box-shadow: var(--shadow-xs);
+  transition: box-shadow 0.18s ease, border-color 0.18s ease;
+}
+
+.bookings-list-simple .booking-card:hover {
+  border-color: var(--border-strong);
+  box-shadow: var(--shadow-md);
+}
+
+/* Host Onboarding Card & Info Modal */
+.host-onboarding-card {
+  max-width: 560px;
+  margin: 2rem auto;
+  padding: 2.5rem 2rem;
+}
+
+.host-onboarding-icon {
+  font-size: 2.5rem;
+  margin-bottom: 0.5rem;
+}
+
+.host-info-list {
+  margin: 0 0 1.25rem;
+  padding-left: 1.2rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+  color: var(--ink-secondary);
+  line-height: 1.5;
+}
+
+.modal-footer-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.65rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--border);
 }
 
 .cal-day.is-selected {

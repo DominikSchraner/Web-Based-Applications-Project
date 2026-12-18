@@ -3,12 +3,13 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="EasyDrive — Peer-to-peer car sharing in Switzerland and Europe. Discover local vehicles on an interactive map, view transparent CHF pricing, and book online." />
   <title>EasyDrive — Modern Peer-to-Peer Car Sharing</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
-  <link rel="stylesheet" href="/static/styles.css?v=20261218i18n" />
+  <link rel="stylesheet" href="/static/styles.css?v=20261218f" />
 </head>
 <body>
   <!-- Compact Modern Top Navigation -->
@@ -335,6 +336,12 @@
           </div>
         </div>
 
+        <!-- Proximity / Nearest-Car Search Banner -->
+        <div id="near-search-banner" class="near-search-banner hidden">
+          <span id="near-search-text"></span>
+          <button type="button" class="btn btn-ghost btn-sm" id="btn-clear-near-search" data-i18n="explore.clearNearSearch">Clear location</button>
+        </div>
+
         <!-- Split Layout: Left = Filtered Vehicle Cards, Right = Interactive Map -->
         <div class="explore-split" id="explore-split">
           <div class="explore-list-col">
@@ -370,8 +377,6 @@
       </div>
 
       <div id="bookings-content" class="hidden">
-        <div class="kpi-grid kpi-grid-4" id="renter-kpis"></div>
-
         <div class="pill-filter-row" id="renter-status-filters">
           <button type="button" class="filter-pill active" data-status="" data-i18n="trips.all">All</button>
           <button type="button" class="filter-pill" data-status="PENDING" data-i18n="trips.pending">Pending</button>
@@ -380,7 +385,7 @@
           <button type="button" class="filter-pill" data-status="CANCELLED" data-i18n="trips.cancelled">Cancelled</button>
         </div>
 
-        <div id="renter-bookings-list" class="bookings-list"></div>
+        <div id="renter-bookings-list" class="bookings-list bookings-list-simple"></div>
       </div>
     </section>
 
@@ -399,6 +404,15 @@
         <p id="host-guard-message" data-i18n="host.guardDesc">Sign in or create a free EasyDrive account to list your vehicles and manage incoming requests.</p>
         <div class="empty-state-actions">
           <button type="button" class="btn btn-primary" id="btn-host-login" data-i18n="host.loginBtn">Log in / Create Account</button>
+        </div>
+      </div>
+
+      <div id="host-onboarding-card" class="empty-state host-onboarding-card hidden">
+        <div class="host-onboarding-icon" aria-hidden="true">🚗</div>
+        <h3 data-i18n="host.onboardingTitle">Ready to share your car?</h3>
+        <p data-i18n="host.onboardingDesc">Activate your Host Dashboard once to list vehicles, set your own daily CHF rates, manage availability, and approve local renters.</p>
+        <div class="empty-state-actions">
+          <button type="button" class="btn btn-primary btn-lg" id="btn-open-become-host" data-i18n="host.becomeHostBtn">Become a Host</button>
         </div>
       </div>
 
@@ -818,16 +832,16 @@
                 </div>
                 <div class="field-group">
                   <label for="bd-cc-number" data-i18n="booking.ccNumber">Card Number *</label>
-                  <input type="text" id="bd-cc-number" required maxlength="60" placeholder="4242 4242 4242 4242" />
+                  <input type="text" id="bd-cc-number" required inputmode="numeric" autocomplete="cc-number" maxlength="23" pattern="[0-9 ]{13,23}" title="Enter 13 to 19 digits only" placeholder="4242 4242 4242 4242" />
                 </div>
                 <div class="field-row-2">
                   <div class="field-group">
                     <label for="bd-cc-expiry" data-i18n="booking.ccExpiry">Expiry *</label>
-                    <input type="text" id="bd-cc-expiry" required maxlength="20" placeholder="12/28" />
+                    <input type="text" id="bd-cc-expiry" required inputmode="numeric" autocomplete="cc-exp" maxlength="5" pattern="(0[1-9]|1[0-2])/[0-9]{2}" title="Enter a valid future expiry in MM/YY format (numbers only)" placeholder="12/28" />
                   </div>
                   <div class="field-group">
                     <label for="bd-cc-cvc" data-i18n="booking.ccCvc">CVC *</label>
-                    <input type="text" id="bd-cc-cvc" required maxlength="10" placeholder="123" />
+                    <input type="text" id="bd-cc-cvc" required inputmode="numeric" autocomplete="cc-csc" maxlength="4" pattern="[0-9]{3,4}" title="Enter 3 or 4 digits only" placeholder="123" />
                   </div>
                 </div>
               </div>
@@ -1195,8 +1209,32 @@
     </div>
   </dialog>
 
+  <!-- ==================== BECOME A HOST INFO <dialog> ==================== -->
+  <dialog id="become-host-dialog" class="modal modal-md" closedby="any" aria-labelledby="bh-title">
+    <div class="modal-header">
+      <div>
+        <h2 id="bh-title" data-i18n="host.modalTitle">Become an EasyDrive Host</h2>
+        <p class="modal-subtitle" data-i18n="host.modalSubtitle">Please review how hosting works before activating your Host Dashboard.</p>
+      </div>
+      <button type="button" class="icon-close" data-close-dialog="become-host-dialog" aria-label="Close" data-i18n-aria-label="common.close">&times;</button>
+    </div>
+    <div class="modal-body">
+      <div id="bh-feedback" class="alert hidden"></div>
+      <ul class="host-info-list">
+        <li data-i18n-html="host.modalPoint1"><strong>Set your own terms:</strong> Publish your vehicle with photos, pickup location pin, daily CHF rate, and personal blocked dates.</li>
+        <li data-i18n-html="host.modalPoint2"><strong>Approve requests:</strong> Review incoming bookings and coordinate pick-up directly with the renter via 1-on-1 chat.</li>
+        <li data-i18n-html="host.modalPoint3"><strong>In-person handover:</strong> Verify the renter's physical driver's license at pick-up and complete the check-in/check-out handover protocol together.</li>
+        <li data-i18n-html="host.modalPoint4"><strong>Transparent cancellations:</strong> Renters receive a 100% refund up to 24h before pick-up and 50% within 24h; host cancellations refund 100%.</li>
+      </ul>
+      <div class="modal-footer-actions">
+        <button type="button" class="btn btn-ghost" data-close-dialog="become-host-dialog" data-i18n="common.cancel">Cancel</button>
+        <button type="button" class="btn btn-primary" id="btn-confirm-become-host" data-i18n="host.modalConfirmBtn">Yes, Become a Host</button>
+      </div>
+    </div>
+  </dialog>
+
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
-  <script src="/static/i18n.js?v=1"></script>
-  <script src="/static/app.js?v=20261218i18n"></script>
+  <script src="/static/i18n.js?v=2"></script>
+  <script src="/static/app.js?v=20261218e"></script>
 </body>
 </html>

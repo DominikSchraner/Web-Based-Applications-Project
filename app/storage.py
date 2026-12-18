@@ -20,7 +20,9 @@ except ImportError:
 
 from app.auth import hash_password
 
-DEFAULT_DB_PATH = Path(__file__).resolve().parent.parent / "data" / "easydrive.db"
+_DATA_DIR_ENV = os.environ.get("DATA_DIR", "").strip()
+DATA_DIR = Path(_DATA_DIR_ENV) if _DATA_DIR_ENV else Path(__file__).resolve().parent.parent / "data"
+DEFAULT_DB_PATH = DATA_DIR / "easydrive.db"
 DEFAULT_STORE_PATH = DEFAULT_DB_PATH
 SAMPLE_DATA_DIR = Path(__file__).resolve().parent.parent / "docs" / "sample-data"
 
@@ -302,6 +304,7 @@ def _create_schema_pg(conn: Any) -> None:
             role TEXT NOT NULL DEFAULT 'user' CHECK(role IN ('user', 'admin')),
             password_hash TEXT NOT NULL,
             is_active INTEGER NOT NULL DEFAULT 1,
+            is_host INTEGER NOT NULL DEFAULT 0,
             drivers_license_number TEXT,
             drivers_license_image TEXT,
             created_at TEXT NOT NULL
@@ -422,6 +425,9 @@ def _create_schema_pg(conn: Any) -> None:
         CREATE INDEX IF NOT EXISTS idx_sessions_user ON sessions(user_id);
         CREATE INDEX IF NOT EXISTS idx_messages_booking ON messages(booking_id);
         CREATE INDEX IF NOT EXISTS idx_handover_booking ON handover_protocols(booking_id);
+
+        ALTER TABLE users ADD COLUMN IF NOT EXISTS is_host INTEGER NOT NULL DEFAULT 0;
+        UPDATE users SET is_host = 1 WHERE role = 'admin' OR user_id IN (SELECT DISTINCT owner_id FROM vehicles);
         """
     )
 
@@ -443,6 +449,7 @@ def _create_schema(conn: Any) -> None:
             role TEXT NOT NULL DEFAULT 'user' CHECK(role IN ('user', 'admin')),
             password_hash TEXT NOT NULL,
             is_active INTEGER NOT NULL DEFAULT 1,
+            is_host INTEGER NOT NULL DEFAULT 0,
             drivers_license_number TEXT,
             drivers_license_image TEXT,
             created_at TEXT NOT NULL
@@ -604,6 +611,7 @@ def _create_schema(conn: Any) -> None:
     _ensure_column(conn, "bookings", "refund_amount_chf", "REAL NOT NULL DEFAULT 0.0")
     _ensure_column(conn, "bookings", "cancellation_policy_applied", "TEXT")
     _ensure_column(conn, "bookings", "cancelled_at", "TEXT")
+    _ensure_column(conn, "users", "is_host", "INTEGER NOT NULL DEFAULT 0")
     _ensure_column(conn, "messages", "is_read", "INTEGER NOT NULL DEFAULT 0")
 
 
@@ -618,6 +626,7 @@ def _row_to_user(row: sqlite3.Row, include_hash: bool = False) -> Dict[str, Any]
         "email": row["email"],
         "role": normalized_role,
         "is_active": bool(row["is_active"]),
+        "is_host": bool(row["is_host"]) if "is_host" in row.keys() else False,
         "drivers_license_number": dl_number,
         "drivers_license_image": dl_image,
         "has_drivers_license": bool((dl_number and str(dl_number).strip()) or (dl_image and str(dl_image).strip())),
@@ -792,25 +801,29 @@ def _seed_into_connection(conn: sqlite3.Connection) -> None:
             },
         )
 
+    owner_ids_with_vehicles = {int(v["owner_id"]) for v in vehicles}
     for user in users:
         email = user["email"].strip().lower()
         raw_password = DEMO_PASSWORDS.get(email, "demo1234")
         normalized_role = "admin" if user.get("role") == "admin" else "user"
+        uid = int(user["user_id"])
+        seeded_is_host = bool(user.get("is_host")) or normalized_role == "admin" or uid in owner_ids_with_vehicles
         conn.execute(
             """
             INSERT INTO users (
-                user_id, name, email, role, password_hash, is_active,
+                user_id, name, email, role, password_hash, is_active, is_host,
                 drivers_license_number, drivers_license_image, created_at
             )
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
-                int(user["user_id"]),
+                uid,
                 user["name"],
                 email,
                 normalized_role,
                 hash_password(raw_password),
                 1 if user.get("is_active", True) else 0,
+                1 if seeded_is_host else 0,
                 user.get("drivers_license_number"),
                 user.get("drivers_license_image"),
                 user.get("created_at", DEFAULT_SEED_CREATED_AT),
@@ -1043,6 +1056,7 @@ def create_user_record(
     role: str,
     password_hash: str,
     is_active: bool = True,
+    is_host: bool = False,
     drivers_license_number: Optional[str] = None,
     drivers_license_image: Optional[str] = None,
     db_path: Path = DEFAULT_DB_PATH,
@@ -1056,10 +1070,10 @@ def create_user_record(
         conn.execute(
             """
             INSERT INTO users (
-                user_id, name, email, role, password_hash, is_active,
+                user_id, name, email, role, password_hash, is_active, is_host,
                 drivers_license_number, drivers_license_image, created_at
             )
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
                 next_id,
@@ -1068,6 +1082,7 @@ def create_user_record(
                 normalized_role,
                 password_hash,
                 1 if is_active else 0,
+                1 if (is_host or normalized_role == "admin") else 0,
                 drivers_license_number,
                 drivers_license_image,
                 now,
@@ -1081,6 +1096,7 @@ def update_user_record(
     user_id: int,
     role: Optional[str] = None,
     is_active: Optional[bool] = None,
+    is_host: Optional[bool] = None,
     name: Optional[str] = None,
     drivers_license_number: Any = ...,
     drivers_license_image: Any = ...,
@@ -1095,6 +1111,9 @@ def update_user_record(
     if is_active is not None:
         fields.append("is_active = ?")
         params.append(1 if is_active else 0)
+    if is_host is not None:
+        fields.append("is_host = ?")
+        params.append(1 if is_host else 0)
     if name is not None:
         fields.append("name = ?")
         params.append(name.strip())

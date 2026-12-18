@@ -31,13 +31,15 @@ const state = {
   bookingStep: 1,
   exploreMap: null,
   exploreMarkers: new Map(),
+  searchOriginMarker: null,
+  nearLocation: null,
   detailMap: null,
   detailMarker: null,
   pickerMap: null,
   pickerMarker: null,
   modalPhotos: [],
   modalPhotoIndex: 0,
-  calendarMonth: new Date(2026, 11, 1), // Dec 2026 default
+  calendarMonth: new Date(new Date().getFullYear(), new Date().getMonth(), 1),
   vehicleFormPhotos: [],
   selectedVehicleReviews: [],
   activeAuthTab: "login",
@@ -100,6 +102,146 @@ function getInitials(name) {
     .slice(0, 2)
     .map((p) => p[0].toUpperCase())
     .join("");
+}
+
+function getTodayIso() {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, "0");
+  const d = String(now.getDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+}
+
+function addDaysIso(isoStr, daysToAdd) {
+  const parts = String(isoStr || "").split("-").map(Number);
+  if (parts.length !== 3 || parts.some(Number.isNaN)) return getTodayIso();
+  const dt = new Date(parts[0], parts[1] - 1, parts[2] + daysToAdd);
+  return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, "0")}-${String(dt.getDate()).padStart(2, "0")}`;
+}
+
+function applyMinDateConstraints() {
+  const today = getTodayIso();
+  const tomorrow = addDaysIso(today, 1);
+
+  const pairs = [
+    ["hero-start-date", "hero-end-date"],
+    ["bd-start-date", "bd-end-date"],
+    ["blk-start-date", "blk-end-date"],
+  ];
+
+  pairs.forEach(([startId, endId]) => {
+    const startEl = document.getElementById(startId);
+    const endEl = document.getElementById(endId);
+    if (startEl) startEl.min = today;
+    if (endEl) {
+      const baseStart = startEl && startEl.value && startEl.value >= today ? startEl.value : today;
+      endEl.min = addDaysIso(baseStart, 1) || tomorrow;
+    }
+  });
+}
+
+function validatePaymentFields(cardNumber, expiry, cvc) {
+  const cleanNumber = String(cardNumber || "").trim();
+  const cleanExpiry = String(expiry || "").trim();
+  const cleanCvc = String(cvc || "").trim();
+
+  if (!/^[\d\s-]+$/.test(cleanNumber)) {
+    return { valid: false, fieldId: "bd-cc-number", message: tr("booking.ccNumberDigitsOnly") };
+  }
+  const digits = cleanNumber.replace(/\D/g, "");
+  if (digits.length < 13 || digits.length > 19) {
+    return { valid: false, fieldId: "bd-cc-number", message: tr("booking.ccNumberLength") };
+  }
+
+  const expMatch = /^(0[1-9]|1[0-2])\/(\d{2})$/.exec(cleanExpiry);
+  if (!expMatch) {
+    return { valid: false, fieldId: "bd-cc-expiry", message: tr("booking.ccExpiryFormat") };
+  }
+  const expMonth = Number(expMatch[1]);
+  const expYear = 2000 + Number(expMatch[2]);
+  const now = new Date();
+  if (expYear < now.getFullYear() || (expYear === now.getFullYear() && expMonth < now.getMonth() + 1)) {
+    return { valid: false, fieldId: "bd-cc-expiry", message: tr("booking.ccExpiryExpired") };
+  }
+
+  if (!/^\d{3,4}$/.test(cleanCvc)) {
+    return { valid: false, fieldId: "bd-cc-cvc", message: tr("booking.ccCvcInvalid") };
+  }
+
+  return { valid: true };
+}
+
+function bindPaymentInputFormatters() {
+  const allowNavKey = (e) => {
+    if (e.ctrlKey || e.metaKey || e.altKey) return true;
+    return [
+      "Backspace",
+      "Delete",
+      "Tab",
+      "Escape",
+      "Enter",
+      "ArrowLeft",
+      "ArrowRight",
+      "ArrowUp",
+      "ArrowDown",
+      "Home",
+      "End",
+    ].includes(e.key);
+  };
+
+  const ccNumber = document.getElementById("bd-cc-number");
+  if (ccNumber) {
+    ccNumber.addEventListener("keydown", (e) => {
+      if (allowNavKey(e)) return;
+      if (!/^\d$/.test(e.key)) {
+        e.preventDefault();
+      }
+    });
+    ccNumber.addEventListener("input", () => {
+      const digits = ccNumber.value.replace(/\D/g, "").slice(0, 19);
+      ccNumber.value = digits.replace(/(\d{4})(?=\d)/g, "$1 ");
+      ccNumber.setCustomValidity("");
+    });
+  }
+
+  const ccExpiry = document.getElementById("bd-cc-expiry");
+  if (ccExpiry) {
+    ccExpiry.addEventListener("keydown", (e) => {
+      if (allowNavKey(e)) return;
+      if (e.key === "/" && ccExpiry.value.length === 2 && !ccExpiry.value.includes("/")) return;
+      if (!/^\d$/.test(e.key)) {
+        e.preventDefault();
+      }
+    });
+    ccExpiry.addEventListener("input", (e) => {
+      let digits = ccExpiry.value.replace(/\D/g, "").slice(0, 4);
+      if (digits.length === 1 && Number(digits[0]) > 1) {
+        digits = `0${digits}`;
+      }
+      if (digits.length > 2) {
+        ccExpiry.value = `${digits.slice(0, 2)}/${digits.slice(2, 4)}`;
+      } else if (digits.length === 2 && e.inputType !== "deleteContentBackward") {
+        ccExpiry.value = `${digits}/`;
+      } else {
+        ccExpiry.value = digits;
+      }
+      ccExpiry.setCustomValidity("");
+    });
+  }
+
+  const ccCvc = document.getElementById("bd-cc-cvc");
+  if (ccCvc) {
+    ccCvc.addEventListener("keydown", (e) => {
+      if (allowNavKey(e)) return;
+      if (!/^\d$/.test(e.key)) {
+        e.preventDefault();
+      }
+    });
+    ccCvc.addEventListener("input", () => {
+      ccCvc.value = ccCvc.value.replace(/\D/g, "").slice(0, 4);
+      ccCvc.setCustomValidity("");
+    });
+  }
 }
 
 function calcDaysBetween(startStr, endStr) {
@@ -555,7 +697,74 @@ function buildVehicleQueryParams() {
     params.set("start_date", start_date);
     params.set("end_date", end_date);
   }
+  if (state.nearLocation) {
+    params.set("near_lat", String(state.nearLocation.lat));
+    params.set("near_lng", String(state.nearLocation.lng));
+  }
   return params;
+}
+
+const SWISS_PLACE_FALLBACKS = {
+  binningen: { lat: 47.5378, lng: 7.5731, label: "Binningen" },
+  riehen: { lat: 47.5854, lng: 7.6499, label: "Riehen" },
+  allschwil: { lat: 47.5508, lng: 7.5359, label: "Allschwil" },
+  muttenz: { lat: 47.5228, lng: 7.6458, label: "Muttenz" },
+  pratteln: { lat: 47.5194, lng: 7.6939, label: "Pratteln" },
+  liestal: { lat: 47.4846, lng: 7.7345, label: "Liestal" },
+  oberwil: { lat: 47.5141, lng: 7.5542, label: "Oberwil" },
+  therwil: { lat: 47.4981, lng: 7.5544, label: "Therwil" },
+  reinach: { lat: 47.4939, lng: 7.5916, label: "Reinach" },
+  birsfelden: { lat: 47.5535, lng: 7.6248, label: "Birsfelden" },
+  aarau: { lat: 47.3925, lng: 8.0442, label: "Aarau" },
+  olten: { lat: 47.3500, lng: 7.9033, label: "Olten" },
+  winterthur: { lat: 47.4988, lng: 8.7237, label: "Winterthur" },
+  zug: { lat: 47.1662, lng: 8.5155, label: "Zug" },
+  baden: { lat: 47.4733, lng: 8.3059, label: "Baden" },
+  uster: { lat: 47.3471, lng: 8.7209, label: "Uster" },
+  bern: { lat: 46.9480, lng: 7.4474, label: "Bern" },
+  luzern: { lat: 47.0502, lng: 8.3093, label: "Luzern" },
+  lucerne: { lat: 47.0502, lng: 8.3093, label: "Lucerne" },
+  "st. gallen": { lat: 47.4245, lng: 9.3767, label: "St. Gallen" },
+  geneva: { lat: 46.2044, lng: 6.1432, label: "Geneva" },
+  genf: { lat: 46.2044, lng: 6.1432, label: "Genf" },
+  lausanne: { lat: 46.5197, lng: 6.6323, label: "Lausanne" },
+  lugano: { lat: 46.0037, lng: 8.9511, label: "Lugano" },
+  basel: { lat: 47.5596, lng: 7.5886, label: "Basel" },
+  zurich: { lat: 47.3769, lng: 8.5417, label: "Zurich" },
+  "zürich": { lat: 47.3769, lng: 8.5417, label: "Zürich" },
+  munich: { lat: 48.1351, lng: 11.5820, label: "Munich" },
+  "münchen": { lat: 48.1351, lng: 11.5820, label: "München" },
+  como: { lat: 45.8081, lng: 9.0852, label: "Lake Como" },
+  "lake como": { lat: 45.8118, lng: 9.0806, label: "Lake Como" },
+};
+
+async function resolvePlaceToCoords(rawQuery) {
+  const cleaned = String(rawQuery || "").trim();
+  if (!cleaned) return null;
+  const key = cleaned.toLowerCase();
+  if (SWISS_PLACE_FALLBACKS[key]) {
+    return { ...SWISS_PLACE_FALLBACKS[key] };
+  }
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 3500);
+    const resp = await fetch(
+      `https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${encodeURIComponent(cleaned)}`,
+      { headers: { Accept: "application/json" }, signal: controller.signal }
+    );
+    clearTimeout(timer);
+    if (resp.ok) {
+      const results = await resp.json();
+      if (Array.isArray(results) && results.length > 0) {
+        const hit = results[0];
+        const shortLabel = (hit.display_name || cleaned).split(",")[0].trim() || cleaned;
+        return { lat: Number(hit.lat), lng: Number(hit.lon), label: shortLabel };
+      }
+    }
+  } catch (_err) {
+    // Network / rate-limit fallback handled gracefully
+  }
+  return null;
 }
 
 // ---------------------------------------------------------------------------
@@ -585,8 +794,24 @@ function renderExploreMap(vehicles, days) {
   // Clear existing pins
   state.exploreMarkers.forEach((marker) => state.exploreMap.removeLayer(marker));
   state.exploreMarkers.clear();
+  if (state.searchOriginMarker) {
+    state.exploreMap.removeLayer(state.searchOriginMarker);
+    state.searchOriginMarker = null;
+  }
 
   const bounds = [];
+  if (state.nearLocation) {
+    const originIcon = L.divIcon({
+      className: "search-origin-wrapper",
+      html: `<div class="search-origin-pin" title="${escapeHtml(state.nearLocation.label)}"></div>`,
+      iconSize: [18, 18],
+      iconAnchor: [9, 9],
+    });
+    state.searchOriginMarker = L.marker([state.nearLocation.lat, state.nearLocation.lng], { icon: originIcon })
+      .addTo(state.exploreMap)
+      .bindPopup(`<strong>📍 ${escapeHtml(state.nearLocation.label)}</strong>`);
+    bounds.push([state.nearLocation.lat, state.nearLocation.lng]);
+  }
   vehicles.forEach((v) => {
     const lat = Number(v.latitude);
     const lng = Number(v.longitude);
@@ -732,11 +957,35 @@ async function fetchAndRenderVehicles() {
   try {
     const params = buildVehicleQueryParams();
     const qs = params.toString();
-    const vehicles = await apiFetch(`/api/v1/vehicles${qs ? `?${qs}` : ""}`);
+    let vehicles = await apiFetch(`/api/v1/vehicles${qs ? `?${qs}` : ""}`);
+
+    // If a free-text search (e.g., "Binningen") had no exact text match, geocode it & show nearest cars
+    const rawFilterQ = (document.getElementById("filter-q")?.value || "").trim();
+    if (vehicles.length === 0 && rawFilterQ && !state.nearLocation) {
+      const coords = await resolvePlaceToCoords(rawFilterQ);
+      if (coords) {
+        state.nearLocation = coords;
+        const nearParams = buildVehicleQueryParams();
+        nearParams.delete("q");
+        nearParams.delete("location");
+        vehicles = await apiFetch(`/api/v1/vehicles?${nearParams.toString()}`);
+      }
+    }
     state.vehicles = vehicles;
 
     summary.textContent =
       vehicles.length === 1 ? tr("explore.oneCar") : tr("explore.nCars", { count: vehicles.length });
+
+    const nearBanner = document.getElementById("near-search-banner");
+    const nearText = document.getElementById("near-search-text");
+    if (nearBanner && nearText) {
+      if (state.nearLocation) {
+        nearText.textContent = tr("explore.nearBanner", { place: state.nearLocation.label });
+        nearBanner.classList.remove("hidden");
+      } else {
+        nearBanner.classList.add("hidden");
+      }
+    }
 
     renderExploreMap(vehicles, days);
 
@@ -785,7 +1034,7 @@ async function fetchAndRenderVehicles() {
                 <span class="vehicle-rating">★ ${ratingVal}</span>
               </div>
               <p class="vehicle-meta-line">
-                📍 ${escapeHtml(v.pickup_address || v.location)}${isOwnCar ? ` · <strong>${escapeHtml(tr("explore.yourCar"))}</strong>` : ""}
+                📍 ${escapeHtml(v.pickup_address || v.location)}${v.distance_km !== null && v.distance_km !== undefined ? `<span class="distance-badge">${escapeHtml(tr("explore.distanceAway", { km: v.distance_km }))}</span>` : ""}${isOwnCar ? ` · <strong>${escapeHtml(tr("explore.yourCar"))}</strong>` : ""}
               </p>
               <div class="vehicle-specs-inline">
                 <span>${escapeHtml(catLabel)}</span> · <span>${escapeHtml(transLabel)}</span> · <span>${escapeHtml(tr("explore.seatsCount", { count: v.seats }))}</span>
@@ -830,6 +1079,7 @@ function resetExploreFilters() {
   document.getElementById("filter-seats").value = "";
   document.getElementById("filter-max-rate").value = "";
   state.searchDates = { start_date: "", end_date: "" };
+  state.nearLocation = null;
   fetchAndRenderVehicles();
 }
 
@@ -998,11 +1248,23 @@ async function openBookingDialog(vehicleId) {
 
     renderBookingModalVehicleDetails();
 
-    // Pre-fill dates and clear mock payment inputs
+    // Pre-fill valid future dates and clear mock payment inputs
+    const today = getTodayIso();
     const startInput = document.getElementById("bd-start-date");
     const endInput = document.getElementById("bd-end-date");
-    startInput.value = state.searchDates.start_date || "2026-12-10";
-    endInput.value = state.searchDates.end_date || "2026-12-12";
+    const defaultStart =
+      state.searchDates.start_date && state.searchDates.start_date >= today
+        ? state.searchDates.start_date
+        : addDaysIso(today, 1);
+    const defaultEnd =
+      state.searchDates.end_date && state.searchDates.end_date > defaultStart
+        ? state.searchDates.end_date
+        : addDaysIso(defaultStart, 2);
+
+    startInput.min = today;
+    startInput.value = defaultStart;
+    endInput.min = addDaysIso(defaultStart, 1);
+    endInput.value = defaultEnd;
     const startDateObj = new Date(`${startInput.value}T00:00:00`);
     if (!Number.isNaN(startDateObj.getTime())) {
       state.calendarMonth = new Date(startDateObj.getFullYear(), startDateObj.getMonth(), 1);
@@ -1028,19 +1290,26 @@ function updateBookingLiveCalculation() {
   const vehicle = state.selectedVehicle;
   if (!vehicle) return;
 
-  const startStr = document.getElementById("bd-start-date").value;
-  const endStr = document.getElementById("bd-end-date").value;
+  const today = getTodayIso();
+  const startInput = document.getElementById("bd-start-date");
+  const endInput = document.getElementById("bd-end-date");
+  const startStr = startInput.value;
+  const endStr = endInput.value;
   const formulaEl = document.getElementById("bd-price-formula");
   const subtotalEl = document.getElementById("bd-price-subtotal");
   const totalEl = document.getElementById("bd-price-total");
   const submitBtn = document.getElementById("bd-submit-btn");
+  const nextBtn = document.getElementById("bd-next-step-btn");
+
+  startInput.min = today;
+  endInput.min = addDaysIso(startStr && startStr >= today ? startStr : today, 1);
 
   hideAlert("bd-overlap-warning");
 
-  const days = calcDaysBetween(startStr, endStr);
+  const isPastStart = Boolean(startStr && startStr < today);
+  const days = !isPastStart ? calcDaysBetween(startStr, endStr) : 0;
   const total = days > 0 ? days * Number(vehicle.daily_rate_chf) : 0;
 
-  const nextBtn = document.getElementById("bd-next-step-btn");
   if (!state.user) {
     submitBtn.textContent = tr("booking.loginCheckout");
     if (nextBtn) nextBtn.textContent = tr("booking.loginToContinue");
@@ -1052,12 +1321,24 @@ function updateBookingLiveCalculation() {
     if (nextBtn) nextBtn.textContent = tr("booking.continueCheckout");
   }
 
+  if (isPastStart) {
+    formulaEl.textContent = tr("booking.pastDateFormula");
+    subtotalEl.textContent = "—";
+    totalEl.textContent = "CHF 0.00";
+    showAlert("bd-overlap-warning", tr("booking.pastDateError", { today }), "error");
+    if (nextBtn) nextBtn.disabled = true;
+    return;
+  }
+
   if (days <= 0) {
     formulaEl.textContent = tr("booking.invalidDateRange");
     subtotalEl.textContent = "—";
     totalEl.textContent = "CHF 0.00";
+    if (nextBtn) nextBtn.disabled = false;
     return;
   }
+
+  if (nextBtn) nextBtn.disabled = false;
 
   formulaEl.textContent = `${formatCHF(vehicle.daily_rate_chf)} × ${days} ${dayUnit(days)}`;
   subtotalEl.textContent = formatCHF(total);
@@ -1100,18 +1381,51 @@ async function handleBookingSubmit(event) {
     return;
   }
 
+  const today = getTodayIso();
+  const startDate = document.getElementById("bd-start-date").value;
+  const endDate = document.getElementById("bd-end-date").value;
+  if (!startDate || startDate < today) {
+    showAlert("bd-feedback", tr("booking.pastDateError", { today }), "error");
+    setBookingStep(1);
+    return;
+  }
+  if (calcDaysBetween(startDate, endDate) <= 0) {
+    showAlert("bd-feedback", tr("booking.invalidDateRange"), "error");
+    setBookingStep(1);
+    return;
+  }
+
+  const cardName = document.getElementById("bd-cc-name").value.trim();
+  const cardNumber = document.getElementById("bd-cc-number").value.trim();
+  const cardExpiry = document.getElementById("bd-cc-expiry").value.trim();
+  const cardCvc = document.getElementById("bd-cc-cvc").value.trim();
+
+  if (!cardName) {
+    showAlert("bd-feedback", tr("booking.ccNameRequired"), "error");
+    document.getElementById("bd-cc-name").focus();
+    return;
+  }
+
+  const paymentCheck = validatePaymentFields(cardNumber, cardExpiry, cardCvc);
+  if (!paymentCheck.valid) {
+    showAlert("bd-feedback", paymentCheck.message, "error");
+    const badEl = document.getElementById(paymentCheck.fieldId);
+    if (badEl) badEl.focus();
+    return;
+  }
+
   const payload = {
     vehicle_id: Number(document.getElementById("bd-vehicle-id").value),
-    start_date: document.getElementById("bd-start-date").value,
-    end_date: document.getElementById("bd-end-date").value,
+    start_date: startDate,
+    end_date: endDate,
     notes: document.getElementById("bd-notes").value.trim() || null,
     drivers_license_number: needsLicense ? dlNumber || null : null,
     drivers_license_image: needsLicense ? state.checkoutLicenseImageData || null : null,
     save_license_to_profile: needsLicense ? dlSaveProfile : false,
-    payment_cardholder: document.getElementById("bd-cc-name").value.trim() || null,
-    payment_card_number: document.getElementById("bd-cc-number").value.trim() || null,
-    payment_expiry: document.getElementById("bd-cc-expiry").value.trim() || null,
-    payment_cvc: document.getElementById("bd-cc-cvc").value.trim() || null,
+    payment_cardholder: cardName,
+    payment_card_number: cardNumber,
+    payment_expiry: cardExpiry,
+    payment_cvc: cardCvc,
   };
 
   try {
@@ -1164,7 +1478,6 @@ async function loadRenterBookingsView() {
 
   try {
     const bookings = await apiFetch(`/api/v1/bookings?renter_id=${state.user.user_id}`);
-    renderRenterKPIs(bookings);
 
     const filtered = state.renterStatusFilter
       ? bookings.filter((b) => b.status === state.renterStatusFilter)
@@ -1336,18 +1649,29 @@ function renderRenterKPIs(bookings) {
 
 async function loadHostDashboardView() {
   const guard = document.getElementById("host-auth-guard");
+  const onboarding = document.getElementById("host-onboarding-card");
   const content = document.getElementById("host-content");
   const addBtn = document.getElementById("btn-add-vehicle");
 
   if (!state.user) {
     guard.classList.remove("hidden");
+    if (onboarding) onboarding.classList.add("hidden");
     content.classList.add("hidden");
     addBtn.classList.add("hidden");
     return;
   }
 
-  // Unified Account: every signed-in user can immediately list & manage vehicles!
+  const isHostActivated = Boolean(state.user.is_host) || state.user.role === "admin";
+  if (!isHostActivated) {
+    guard.classList.add("hidden");
+    if (onboarding) onboarding.classList.remove("hidden");
+    content.classList.add("hidden");
+    addBtn.classList.add("hidden");
+    return;
+  }
+
   guard.classList.add("hidden");
+  if (onboarding) onboarding.classList.add("hidden");
   content.classList.remove("hidden");
   addBtn.classList.remove("hidden");
 
@@ -2426,13 +2750,29 @@ function bindEvents() {
   });
 
   // Hero search form
+  document.getElementById("hero-start-date").addEventListener("change", () => {
+    const today = getTodayIso();
+    const startVal = document.getElementById("hero-start-date").value;
+    const endEl = document.getElementById("hero-end-date");
+    endEl.min = addDaysIso(startVal && startVal >= today ? startVal : today, 1);
+  });
+
   document.getElementById("hero-search-form").addEventListener("submit", async (e) => {
     e.preventDefault();
+    const today = getTodayIso();
     const loc = document.getElementById("hero-location").value.trim();
     const start = document.getElementById("hero-start-date").value;
     const end = document.getElementById("hero-end-date").value;
     const cat = document.getElementById("hero-category").value;
 
+    if (start && start < today) {
+      showToast(tr("err.pickupNotPast", { today }), "error");
+      return;
+    }
+    if (end && end <= today) {
+      showToast(tr("err.returnFuture"), "error");
+      return;
+    }
     if (start && end && end <= start) {
       showToast(tr("err.returnAfterPickup"), "error");
       return;
@@ -2445,12 +2785,22 @@ function bindEvents() {
       (opt) => opt.value.toLowerCase() === loc.toLowerCase()
     );
     if (matchingOption) {
+      state.nearLocation = null;
       citySelect.value = matchingOption.value;
       document.getElementById("filter-q").value = "";
     } else if (loc) {
-      citySelect.value = "";
-      document.getElementById("filter-q").value = loc;
+      const coords = await resolvePlaceToCoords(loc);
+      if (coords) {
+        state.nearLocation = coords;
+        citySelect.value = "";
+        document.getElementById("filter-q").value = "";
+      } else {
+        state.nearLocation = null;
+        citySelect.value = "";
+        document.getElementById("filter-q").value = loc;
+      }
     } else {
+      state.nearLocation = null;
       citySelect.value = "";
     }
     document.getElementById("filter-category").value = cat;
@@ -2458,6 +2808,40 @@ function bindEvents() {
     await fetchAndRenderVehicles();
     document.getElementById("vehicle-results-section").scrollIntoView({ behavior: "smooth" });
   });
+
+  // Clear proximity banner button
+  const clearNearBtn = document.getElementById("btn-clear-near-search");
+  if (clearNearBtn) {
+    clearNearBtn.addEventListener("click", () => {
+      state.nearLocation = null;
+      document.getElementById("hero-location").value = "";
+      fetchAndRenderVehicles();
+    });
+  }
+
+  // Become a Host onboarding modal
+  const openBecomeHostBtn = document.getElementById("btn-open-become-host");
+  if (openBecomeHostBtn) {
+    openBecomeHostBtn.addEventListener("click", () => {
+      hideAlert("bh-feedback");
+      document.getElementById("become-host-dialog").showModal();
+    });
+  }
+  const confirmBecomeHostBtn = document.getElementById("btn-confirm-become-host");
+  if (confirmBecomeHostBtn) {
+    confirmBecomeHostBtn.addEventListener("click", async () => {
+      hideAlert("bh-feedback");
+      try {
+        const updatedUser = await apiFetch("/api/v1/auth/become-host", { method: "POST" });
+        state.user = updatedUser;
+        document.getElementById("become-host-dialog").close();
+        showToast(tr("host.activatedToast"), "success");
+        await loadHostDashboardView();
+      } catch (err) {
+        showAlert("bh-feedback", err.message, "error");
+      }
+    });
+  }
 
   // Filter bar live listeners
   const filterIds = [
@@ -2494,8 +2878,13 @@ function bindEvents() {
         showToast(tr("booking.loginReserveToast"), "info");
         return;
       }
+      const today = getTodayIso();
       const startStr = document.getElementById("bd-start-date").value;
       const endStr = document.getElementById("bd-end-date").value;
+      if (!startStr || startStr < today) {
+        showAlert("bd-feedback", tr("booking.pastDateError", { today }), "error");
+        return;
+      }
       if (calcDaysBetween(startStr, endStr) <= 0) {
         showAlert("bd-feedback", tr("booking.invalidDateRange"), "error");
         return;
@@ -2516,6 +2905,7 @@ function bindEvents() {
   document.querySelectorAll("[data-city-chip]").forEach((chip) => {
     chip.addEventListener("click", () => {
       const city = chip.dataset.cityChip;
+      state.nearLocation = null;
       document.getElementById("filter-location").value = city;
       document.getElementById("hero-location").value = city;
       fetchAndRenderVehicles();
@@ -2594,7 +2984,11 @@ function bindEvents() {
   const calNext = document.getElementById("cal-next-month");
   if (calPrev) {
     calPrev.addEventListener("click", () => {
-      state.calendarMonth = new Date(state.calendarMonth.getFullYear(), state.calendarMonth.getMonth() - 1, 1);
+      const now = new Date();
+      const minMonth = new Date(now.getFullYear(), now.getMonth(), 1);
+      const prevMonth = new Date(state.calendarMonth.getFullYear(), state.calendarMonth.getMonth() - 1, 1);
+      if (prevMonth < minMonth) return;
+      state.calendarMonth = prevMonth;
       renderAvailabilityCalendar();
     });
   }
@@ -2606,6 +3000,15 @@ function bindEvents() {
   }
   document.getElementById("bd-start-date").addEventListener("change", renderAvailabilityCalendar);
   document.getElementById("bd-end-date").addEventListener("change", renderAvailabilityCalendar);
+  const blkStart = document.getElementById("blk-start-date");
+  if (blkStart) {
+    blkStart.addEventListener("change", () => {
+      const today = getTodayIso();
+      const endEl = document.getElementById("blk-end-date");
+      if (endEl) endEl.min = addDaysIso(blkStart.value && blkStart.value >= today ? blkStart.value : today, 1);
+    });
+  }
+  bindPaymentInputFormatters();
 
   // Star rating picker & review form
   document.querySelectorAll("#rv-star-picker .star-btn").forEach((btn) => {
@@ -2754,9 +3157,21 @@ function renderAvailabilityCalendar() {
   const label = document.getElementById("cal-month-label");
   if (!grid || !label) return;
 
+  const today = getTodayIso();
+  const now = new Date();
+  const minMonth = new Date(now.getFullYear(), now.getMonth(), 1);
+  if (state.calendarMonth < minMonth) {
+    state.calendarMonth = minMonth;
+  }
+
   const year = state.calendarMonth.getFullYear();
   const month = state.calendarMonth.getMonth();
   label.textContent = state.calendarMonth.toLocaleDateString(currentLocale(), { month: "long", year: "numeric" });
+
+  const prevBtn = document.getElementById("cal-prev-month");
+  if (prevBtn) {
+    prevBtn.disabled = year < now.getFullYear() || (year === now.getFullYear() && month <= now.getMonth());
+  }
 
   const firstDay = new Date(year, month, 1);
   const daysInMonth = new Date(year, month + 1, 0).getDate();
@@ -2771,31 +3186,40 @@ function renderAvailabilityCalendar() {
   }
   for (let d = 1; d <= daysInMonth; d++) {
     const iso = `${year}-${String(month + 1).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+    const isPast = iso < today;
     const unavailable = isDateUnavailable(iso);
-    const isSelected = iso === startVal || iso === endVal;
-    const isInRange = startVal && endVal && iso > startVal && iso < endVal;
+    const isDisabled = isPast || unavailable;
+    const isSelected = !isPast && (iso === startVal || iso === endVal);
+    const isInRange = !isPast && startVal && endVal && iso > startVal && iso < endVal;
     const cls = [
       "cal-day",
+      isPast ? "is-past" : "",
       unavailable ? "is-unavailable" : "",
       isSelected ? "is-selected" : "",
       isInRange ? "is-in-range" : "",
     ]
       .filter(Boolean)
       .join(" ");
-    html += `<button type="button" class="${cls}" data-cal-date="${iso}" ${unavailable ? "disabled" : ""}>${d}</button>`;
+    const titleAttr = isPast
+      ? `title="${escapeHtml(tr("booking.calPastTitle"))}"`
+      : unavailable
+      ? `title="${escapeHtml(tr("booking.calUnavailable"))}"`
+      : "";
+    html += `<button type="button" class="${cls}" data-cal-date="${iso}" ${titleAttr} ${isDisabled ? "disabled" : ""}>${d}</button>`;
   }
   grid.innerHTML = html;
 
   grid.querySelectorAll("[data-cal-date]").forEach((btn) => {
     btn.addEventListener("click", () => {
       const clicked = btn.dataset.calDate;
+      if (clicked < today) return;
       const startInput = document.getElementById("bd-start-date");
       const endInput = document.getElementById("bd-end-date");
-      if (!startInput.value || (startInput.value && endInput.value && clicked <= startInput.value)) {
+      if (!startInput.value || startInput.value < today || (startInput.value && endInput.value && clicked <= startInput.value)) {
         startInput.value = clicked;
-        const nextDay = new Date(`${clicked}T00:00:00Z`);
-        nextDay.setUTCDate(nextDay.getUTCDate() + 1);
-        endInput.value = nextDay.toISOString().slice(0, 10);
+        const nextDayIso = addDaysIso(clicked, 1);
+        endInput.min = nextDayIso;
+        endInput.value = nextDayIso;
       } else {
         endInput.value = clicked;
       }
@@ -2809,10 +3233,17 @@ async function openBlockDatesDialog(vehicle) {
   const dialog = document.getElementById("block-dates-dialog");
   hideAlert("blk-feedback");
   state.activeBlockVehicle = vehicle;
+  const today = getTodayIso();
+  const defaultStart = addDaysIso(today, 1);
+  const defaultEnd = addDaysIso(today, 3);
+  const startEl = document.getElementById("blk-start-date");
+  const endEl = document.getElementById("blk-end-date");
   document.getElementById("blk-vehicle-id").value = vehicle.vehicle_id;
   document.getElementById("blk-subtitle").textContent = `${vehicle.make} ${vehicle.model} (${vehicle.location})`;
-  document.getElementById("blk-start-date").value = "2026-12-20";
-  document.getElementById("blk-end-date").value = "2026-12-22";
+  startEl.min = today;
+  startEl.value = defaultStart;
+  endEl.min = addDaysIso(defaultStart, 1);
+  endEl.value = defaultEnd;
   document.getElementById("blk-reason").value = "";
   await refreshBlockedDatesList(vehicle.vehicle_id);
   dialog.showModal();
@@ -2862,10 +3293,21 @@ async function refreshBlockedDatesList(vehicleId) {
 async function handleBlockDatesSubmit(e) {
   e.preventDefault();
   hideAlert("blk-feedback");
+  const today = getTodayIso();
   const vehicleId = Number(document.getElementById("blk-vehicle-id").value);
+  const startDate = document.getElementById("blk-start-date").value;
+  const endDate = document.getElementById("blk-end-date").value;
+  if (!startDate || startDate < today) {
+    showAlert("blk-feedback", tr("block.pastDateError", { today }), "error");
+    return;
+  }
+  if (calcDaysBetween(startDate, endDate) <= 0) {
+    showAlert("blk-feedback", tr("booking.invalidDateRange"), "error");
+    return;
+  }
   const payload = {
-    start_date: document.getElementById("blk-start-date").value,
-    end_date: document.getElementById("blk-end-date").value,
+    start_date: startDate,
+    end_date: endDate,
     reason: document.getElementById("blk-reason").value.trim() || tr("block.defaultReason"),
   };
   try {
@@ -3156,6 +3598,7 @@ async function init() {
   if (window.I18N) {
     window.I18N.applyTranslations(document);
   }
+  applyMinDateConstraints();
   bindEvents();
   await loadCurrentUser();
   await fetchAndRenderVehicles();

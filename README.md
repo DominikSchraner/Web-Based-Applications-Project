@@ -1,148 +1,168 @@
 # EasyDrive — Peer-to-Peer Vehicle Rental SaaS
 
-**Current stage:** Complete Full-Stack Application (FastAPI + SQLite + Interactive Web UI + Authentication + Role-Based Admin Dashboard).
+**Current stage:** Final Release — Complete Full-Stack Web Application (Milestones 1, 2, and 3 integrated: FastAPI + Dual-Mode Supabase PostgreSQL / Local SQLite + Interactive Multi-Language Web UI + Proximity Map Search + Role- & Object-Level Access Control + Docker & Render Deployment).
+
+- **Group Presentation Recording (≤ 20 min):** `[Add accessible Moodle / OneDrive / SwitchTube recording link before submission]`
+- **Live Cloud Deployment (Optional — Render Free Tier + Supabase):** `[Add your Render URL here]` *(Note: Render Free Tier spins down after inactivity; the first page load may take ~30–50 seconds.)*
 
 ---
 
 ## Project Overview
 
-**EasyDrive** is a peer-to-peer (P2P) and local B2C car-sharing web application (inspired by Turo, Mobility, and Airbnb) built with **Python, FastAPI, Pydantic v2, SQLite (`data/easydrive.db`)**, and a static **HTML / CSS / JavaScript** frontend served directly by FastAPI under [`app/static/`](app/static/).
+**EasyDrive** is a peer-to-peer (P2P) and local B2C car-sharing web application (inspired by Turo, Mobility, and Airbnb) built with **Python, FastAPI, Pydantic v2, dual-mode SQLite / PostgreSQL**, and a responsive **HTML / CSS / JavaScript** single-page frontend (`app/static/`) supporting **4 languages (EN, DE, FR, IT)**.
 
-Private owners and local hosts can publish and manage their vehicles, renters can search, filter, and book cars with conflict-free date checks and server-calculated **CHF** totals, and platform administrators have a protected **Admin Dashboard** for platform KPIs, user governance, fleet moderation, and booking oversight.
+Private vehicle owners can unlock their **Host Dashboard** (via a one-time informational "Become a Host" onboarding dialog) to list and manage cars, renters can discover vehicles by city, dates, or **nearest-car proximity search** (e.g., searching *"Binningen"* finds and sorts the closest cars in Basel with exact km distances), and platform administrators manage users, vehicles, and bookings via a protected **Admin Dashboard**.
 
 ### Team and Responsibilities
 
-| Member | Initial responsibility (Milestone 1) | Implementation & Integration |
+| Member | Initial responsibility (Milestone 1) | Implementation, Integration & Verification (Milestones 2–3) |
 |---|---|---|
-| **Dominik Schraner** | Coordination, domain entities (`User`, `Vehicle`, `Booking`), and sample JSON payloads | OpenAPI contract ([`docs/openapi.yaml`](docs/openapi.yaml)), SQLite storage layer ([`app/storage.py`](app/storage.py)), and documentation |
-| **Silvan Aichholz** | User roles, project scope, user stories, and screen navigation sketches | UI mockups ([`docs/sketches/`](docs/sketches/)) and connected web frontend ([`app/static/`](app/static/)) |
-| **Samuel Albani** | Business rules, booking workflow steps, and planned CRUD operations | Business rules, authentication, role checks ([`app/services.py`](app/services.py), [`app/auth.py`](app/auth.py)), and automated tests ([`tests/test_api.py`](tests/test_api.py)) |
+| **Dominik Schraner** | Coordination, domain entities (`User`, `Vehicle`, `Booking`), and sample JSON payloads | OpenAPI contract ([`docs/openapi.yaml`](docs/openapi.yaml)), dual-mode SQLite/Supabase persistence ([`app/storage.py`](app/storage.py)), deployment (`render.yaml`, `Dockerfile`), and documentation |
+| **Silvan Aichholz** | User roles, project scope, user stories, and screen navigation sketches | UI mockups ([`docs/sketches/`](docs/sketches/)), connected web frontend ([`app/static/`](app/static/)), and EN/DE/FR/IT multi-language i18n ([`app/static/i18n.js`](app/static/i18n.js)) |
+| **Samuel Albani** | Business rules, booking workflow steps, and planned CRUD operations | Business rules, past-date & payment validation, auth & role checks ([`app/services.py`](app/services.py), [`app/auth.py`](app/auth.py)), and automated tests ([`tests/test_api.py`](tests/test_api.py)) |
 
 ---
 
-## Key Features
+## 1. Analysis (Milestone 1)
 
-### 1. Unified User Accounts (`user` & `admin`)
-- **No Renter/Host Separation:** Every registered user (`role: "user"`) can both rent vehicles and immediately list/manage their own cars in the Host Dashboard without any account upgrade step.
-- **Secure Password Hashing:** Uses Python standard-library `hashlib.pbkdf2_hmac("sha256", ...)` with per-user random salt and constant-time verification in [`app/auth.py`](app/auth.py).
-- **Dual Session Support:** Issues persistent SQLite sessions delivered via both an **HttpOnly session cookie (`easydrive_session`)** and a **Bearer token (`Authorization: Bearer <token>`)**.
-- **Quick Demo Switcher:** A navbar switcher lets reviewers test unified accounts (with and without saved driver's licenses) as well as the Admin account.
+### Scenario, Users, and Goals
 
-### 2. Driver's License & Profile Settings (`PATCH /api/v1/auth/me`)
-- **Optional in Profile:** Users can optionally store their driver's license number and upload a license photo inside the **Profile** view.
-- **Required at Checkout When Missing:** If no driver's license is saved in the user's profile, checkout requires providing it (with an option to save it to the profile for future bookings).
-- **Clear UI Hint Banner:** Both the Profile view and Checkout modal display: *"Upload your driver's license in your profile to save time during your next booking."*
+- **Situation / Problem:** Many private cars in Switzerland and neighboring regions sit unused most of the week while locals and visitors need flexible short-term vehicles without complex rental-agency counters or opaque fees. Coordinating availability, pricing, driver's license checks, and key handovers manually via chat apps easily leads to double-bookings and disputes.
+- **Intended Users:**
+  - **Renters (Unified Members):** Search nearby cars by city, town (proximity), or dates, inspect transparent CHF pricing, pay via mock checkout, chat with the host, and track bookings in a simple **My Trips** list.
+  - **Hosts (Unified Members after one-time Host Activation):** Confirm the **Become a Host** onboarding modal once to permanently unlock the **Host Dashboard**, publish cars with photos and pickup map pins, block personal dates, approve requests, and complete in-person handovers.
+  - **Platform Administrators (`role == "admin"`):** Monitor platform KPIs, govern user accounts, moderate fleet listings, and oversee all bookings.
+- **Proposed Benefit:** Prevent double-bookings automatically, calculate CHF totals server-side, surface the nearest available cars on an interactive map, and provide a structured in-person handover protocol.
+- **Scope:** Core booking, search/map, host fleet management, 1-on-1 chat, manual handover protocol, reviews, 24h cancellation policy, notifications, and admin governance are implemented. Real payment gateways (Stripe/Twint), automated insurance underwriting, and SMTP email/push notifications remain outside course scope.
 
-### 3. Dummy Payment System (Mock Checkout)
-- **No Real Payment Gateways:** Zero Stripe/PayPal integrations. Checkout provides simple text input fields for Credit Card details (Cardholder, Card Number, Expiry, CVC).
-- **Direct Database Storage:** Entered card strings are saved directly into the SQLite `bookings` table without processing any real payment.
-- **Payment Success Screen:** Submitting checkout triggers a confirmation screen & alert stating **"Thank you for your payment!"** (*Vielen Dank für die Zahlung*) with direct access to 1-on-1 booking chat.
+### User Stories & Core Workflow
 
-### 4. Search, Listing & 1-on-1 Booking Chat (No Push Notifications)
-- **Multi-Filter Vehicle Discovery (`GET /api/v1/vehicles`):** Filter by city, date range (automatic overlap exclusion), category, fuel type, transmission, seats, max daily rate, and keyword.
-- **1-on-1 Text Chat (`GET`/`POST /api/v1/bookings/{id}/messages`):** Shared text chat between renter and host once a booking is requested or confirmed to coordinate in-person handover details. No automated push notifications, emails, or SMS.
+- *"As a **renter**, I want to search for available cars near my town (e.g., Binningen) and book specific dates, so that I see transparent CHF totals and never face a double-booking."*
+- *"As a **vehicle owner**, I want to activate my Host Dashboard once and list my car with photos, pickup pin, and blocked dates, so that I stay in control of when my car is rented."*
+- *"As a **renter and host**, we want to chat 1-on-1 and sign off on mileage and condition photos during an in-person handover, so that pick-up and return are documented clearly."*
+- *"As an **administrator**, I want a role-protected dashboard to view KPIs and moderate users, vehicles, and bookings."*
 
-### 5. Web-Based Manual In-Person Handover Protocol (`GET`/`PUT /api/v1/bookings/{id}/handover`)
-- **Browser-Only & In-Person:** No native mobile app features. Handover happens in person and the host manually inspects the renter's physical driver's license.
-- **Check-in & Check-out Form:** Both renter and host can enter mileage (km), condition notes, upload condition/mileage photos from the browser, and click **Confirm Handover** for dual-party confirmation.
-
-### 6. Interactive Maps, Multi-Photo Galleries & Host Availability Blocking
-- **Airbnb-Style Split Explore Map (Leaflet + OpenStreetMap):** Displays floating CHF price pins for every filtered vehicle; hovering a card highlights its pin, and clicking a pin previews the car with a direct **Reserve** button.
-- **Car Pickup Location Map & Host Pin Picker:** Every vehicle booking modal displays a mini-map of the exact pickup street address. Hosts can geocode street addresses via OpenStreetMap Nominatim (**Find on Map**) or click directly on the map when publishing/editing a car.
-- **Multi-Photo Vehicle Uploads & Gallery Carousel:** Hosts can upload multiple vehicle photos directly from disk; renters browse them via an interactive carousel inside the vehicle modal.
-- **Interactive Availability Calendar & Host Blocked Dates (`POST`/`DELETE /api/v1/vehicles/{id}/blocked-dates`):** Step 1 of the 2-step booking modal renders a monthly visual calendar graying out booked and host-blocked dates. Hosts can block personal unavailability ranges from the Host Dashboard.
-
-### 7. Post-Trip Reviews, 24h Cancellation Policy & In-App Notifications
-- **Post-Trip Reviews & Dynamic Ratings (`POST /api/v1/bookings/{id}/review`, `GET /api/v1/vehicles/{id}/reviews`):** Renters can submit a 1–5 star rating and comment once a trip is `COMPLETED`, dynamically updating each vehicle's average rating and review count.
-- **24-Hour Cancellation & Refund Rules:** Cancelling > 24 hours before pick-up (or by Host/Admin) issues a **100% free refund** (`REFUNDED`); cancelling < 24 hours before pick-up issues a **50% partial refund** (`PARTIAL_REFUND`), recorded on the booking (`refund_amount_chf`, `cancellation_policy_applied`, `cancelled_at`).
-- **In-App Notifications & Unread Chat Badges (`GET /api/v1/notifications`):** A navbar notification bell tracks booking requests, approvals, cancellations, new messages, and new reviews, while booking **Chat** buttons show unread message counters that clear automatically when opened.
-
-### 8. Protected Admin Dashboard (`role == "admin"` only)
-All `/api/v1/admin/*` routes enforce `401 Unauthorized` for unauthenticated requests and `403 Forbidden` (`ADMIN_REQUIRED`) for non-admin users:
-- **Platform KPIs (`GET /api/v1/admin/stats`):** Total & active users, vehicles (active/inactive), bookings (by status), confirmed CHF revenue, and total platform CHF volume.
-- **User Management (`GET /api/v1/admin/users`, `PATCH /api/v1/admin/users/{user_id}`):** View all users, driver's license status, assign `user`/`admin` roles, and activate/deactivate accounts (with self-lockout protection).
-- **Vehicle Moderation & Booking Oversight:** Platform-wide visibility toggles, Rule-5-protected deletion, and booking status management.
-
----
-
-## Business Rules (Rules 1–5 — Fully Preserved)
-
-1. **Rule 1 — No Double-Booking (`409 Conflict`):** A vehicle cannot be booked for dates overlapping (`start_a < end_b` and `start_b < end_a`) any existing `PENDING` or `CONFIRMED` booking on the same `vehicle_id` (`VEHICLE_UNAVAILABLE`).
-2. **Rule 2 — Valid Date Ranges (`422 Unprocessable Entity` / `400 Bad Request`):** `end_date` must be strictly after `start_date` (minimum rental duration of 1 day).
-3. **Rule 3 — Server-Side CHF Price Calculation:** The backend computes `rental_days = (end_date - start_date).days` and `total_price_chf = round(rental_days * vehicle.daily_rate_chf, 2)`.
-4. **Rule 4 — Ownership & Self-Booking Restriction (`400 Bad Request`):** Vehicle owners cannot book their own vehicles (`SELF_BOOKING_NOT_ALLOWED`).
-5. **Rule 5 — Deletion Protection (`409 Conflict`):** Vehicles with any `PENDING` or `CONFIRMED` booking cannot be deleted (`ACTIVE_BOOKINGS_EXIST`); hosts and admins must deactivate (`is_active: false`) instead.
-
----
-
-## Architecture & Persistence (`data/easydrive.db`)
-
-- **[`app/main.py`](app/main.py):** FastAPI application, authentication dependencies (`get_optional_user`, `get_current_user`, `require_admin`), all REST endpoints, and static frontend serving (`/` and `/static/*`).
-- **[`app/auth.py`](app/auth.py):** PBKDF2-HMAC-SHA256 password hashing/verification and secure session token generation.
-- **[`app/models.py`](app/models.py):** Pydantic v2 request/response schemas and date/email validators.
-- **[`app/services.py`](app/services.py):** Domain rules, role authorization, filtering, and admin analytics.
-- **[`app/storage.py`](app/storage.py):** Relational SQLite schema (`users`, `sessions`, `vehicles`, `bookings`, `messages`, `handover_protocols`, `reviews`, `vehicle_blocked_dates`, `notifications` with `PRAGMA foreign_keys = ON`) stored in `data/easydrive.db`, seeded from [`docs/sample-data/`](docs/sample-data/).
-- **[`app/static/`](app/static/):** Modern Swiss SaaS single-page web UI (`index.html`, `styles.css`, `app.js`, `hero-art.jpg`) with a 2-step checkout flow and interactive OpenStreetMap maps.
-
-### Seeded Demo & Admin Accounts
-
-| Name | Email | Password | Role | User ID |
+| Step | User / Role | Action | Information Needed | Expected Result / Feedback |
 |---|---|---|---|---|
-| **Admin User** | `admin@easydrive.ch` | `admin123` | `admin` | `1` |
-| **Lukas Meier** | `lukas.meier@example.ch` | `owner123` | `user` (Licensed) | `12` |
-| **Elena Rossi** | `elena.rossi@example.ch` | `owner123` | `user` (Licensed) | `15` |
-| **Anna Keller** | `anna.keller@example.ch` | `renter123` | `user` (No License) | `42` |
-| **Marc Weber** | `marc.weber@example.ch` | `renter123` | `user` (No License) | `48` |
-
-Calling `POST /api/v1/reset` cleanly resets `data/easydrive.db` back to all seeded accounts, 8 vehicles (Basel, Zurich, Munich, Lake Como), and 4 sample bookings.
+| 1 | Renter | Enter city/town (e.g., *Binningen*) & dates in Explore search | Location or coordinates, optional start/end dates & filters | Nearest available vehicles listed with `km` distance badges and CHF pins on the Leaflet map |
+| 2 | Renter | Click a vehicle card or map pin | `vehicle_id` | Booking modal opens with photo carousel, pickup mini-map, reviews, and visual availability calendar |
+| 3 | Renter | Select valid future dates and proceed to Step 2 (Checkout) | `start_date`, `end_date`, driver's license (if not saved in profile), mock card details | Live CHF calculation (`days × daily_rate_chf`); invalid/past dates or card formats blocked immediately |
+| 4 | Renter | Submit **Confirm & Pay** | Authenticated session + booking payload | `201 Created`; booking saved to DB; *"Thank you for your payment!"* confirmation with direct chat access |
+| 5 | Host | Open **Host** tab → confirm **Become a Host** (first time) → approve booking | Authenticated host (`is_host = true`), `booking_id` | Status transitions `PENDING → CONFIRMED`; renter receives in-app notification |
+| 6 | Renter & Host | Coordinate via 1-on-1 Chat & complete Check-in / Check-out Handover | Messages, mileage, condition photos, physical license verification | Both parties confirm handover; after `COMPLETED`, renter can submit a 1–5★ review |
 
 ---
 
-## API Endpoints Summary
+## 2. Design & Backend Contract (Milestones 1 & 2)
 
-Full OpenAPI 3.0 contract: [`docs/openapi.yaml`](docs/openapi.yaml) (and live Swagger UI at `/docs`).
+### Screens, Sketches & Evolution
+
+| 1. Home & Search Sketch (`01-home-search.jpg`) | 2. Vehicle Overview Sketch (`02-vehicle-overview.jpg`) |
+|---|---|
+| ![Home and Search Mockup](docs/sketches/01-home-search.jpg) | ![Vehicle Overview Mockup](docs/sketches/02-vehicle-overview.jpg) |
+
+**What evolved from the initial Milestone 1 sketches to the integrated Milestone 3 UI:**
+- **Explore + Split Interactive Map:** Extended the search mockup into an Airbnb-style split view with Leaflet + OpenStreetMap CHF price pins and **nearest-car proximity search** (searching towns like *Binningen* geocodes the location and sorts the closest cars by Haversine distance in km).
+- **Streamlined "My Trips" List:** Simplified from a heavy KPI dashboard into a clean, focused list of all bookings with status filters and quick actions (Chat, Handover, Leave Review, Cancel).
+- **Host Onboarding Flow:** First-time hosts see a clean **"Become a Host"** call-to-action that opens an informational modal explaining hosting rules; confirming calls `POST /api/v1/auth/become-host` and permanently unlocks the Host Dashboard (`users.is_host = 1`).
+- **Multi-Language UI (`EN / DE / FR / IT`):** Added a navbar & menu language switcher backed by [`app/static/i18n.js`](app/static/i18n.js) (500+ translated keys across all 4 languages).
+
+### Domain Concepts & Sample JSON Data
+
+Initial seed data and domain payload examples live in [`docs/sample-data/`](docs/sample-data/):
+- [`docs/sample-data/users.json`](docs/sample-data/users.json) — Member accounts (`user_id`, `name`, `email`, `role`, `is_host`, optional driver's license).
+- [`docs/sample-data/vehicles.json`](docs/sample-data/vehicles.json) — 8 sample vehicles across Basel, Zurich, Munich, and Lake Como (`vehicle_id`, `owner_id`, `daily_rate_chf`, `latitude`, `longitude`, `pickup_address`, specs).
+- [`docs/sample-data/bookings.json`](docs/sample-data/bookings.json) — Sample bookings linking `vehicle_id` and `renter_id` with `start_date`, `end_date`, `total_price_chf`, and `status`.
+
+### Business Rules (Enforced Server-Side in `app/services.py` & `app/models.py`)
+
+1. **Rule 1 — No Double-Booking (`409 Conflict`):** A vehicle cannot be booked for dates overlapping (`start_a < end_b` and `start_b < end_a`) any existing `PENDING`/`CONFIRMED` booking (`VEHICLE_UNAVAILABLE`) or host-blocked range (`VEHICLE_BLOCKED`).
+2. **Rule 2 — Valid Future Date Ranges (`422 Unprocessable Entity` / `400 Bad Request`):** `end_date` must be strictly after `start_date` (minimum 1 day), and neither bookings nor host-blocked ranges may start in the past.
+3. **Rule 3 — Server-Side CHF Price Calculation & Payment Format Validation:** The backend computes `rental_days = (end_date - start_date).days` and `total_price_chf = round(rental_days * vehicle.daily_rate_chf, 2)`, and enforces strict numeric/expiry validation on mock card fields.
+4. **Rule 4 — Ownership & Self-Booking Restriction (`400 Bad Request`):** Vehicle owners cannot book their own vehicles (`SELF_BOOKING_NOT_ALLOWED`).
+5. **Rule 5 — Deletion Protection (`409 Conflict`):** Vehicles with any `PENDING` or `CONFIRMED` booking cannot be deleted (`ACTIVE_BOOKINGS_EXIST`); hosts/admins must deactivate (`is_active: false`) instead.
+6. **Cancellation & Refund Policy:** Cancelling > 24h before pick-up (or by Host/Admin) records a **100% refund (`REFUNDED`)**; cancelling < 24h before pick-up records a **50% partial refund (`PARTIAL_REFUND`)**.
+
+### API Contract (`docs/openapi.yaml`)
+
+Full OpenAPI 3.1 contract: [`docs/openapi.yaml`](docs/openapi.yaml) (and live Swagger UI at `/docs`).
 
 | Area | Method & Route | Description | Auth / Role |
 |---|---|---|---|
 | **Web UI** | `GET /` | Serves the EasyDrive web frontend (`app/static/index.html`) | Public |
-| **Health** | `GET /api/v1/health` | Service status & SQLite storage check | Public |
-| **Auth** | `POST /api/v1/auth/register` | Register a `renter` or `owner` account | Public |
-| **Auth** | `POST /api/v1/auth/login` | Authenticate and set session cookie + Bearer token | Public |
+| **Health** | `GET /api/v1/health` | Service status & active database backend check | Public |
+| **Auth** | `POST /api/v1/auth/register` | Register a unified member account | Public |
+| **Auth** | `POST /api/v1/auth/login` | Authenticate and set `HttpOnly` session cookie + Bearer token | Public |
 | **Auth** | `POST /api/v1/auth/logout` | Invalidate session and clear cookie | Any |
-| **Auth** | `GET /api/v1/auth/me` | Return authenticated user profile | Authenticated |
-| **Auth** | `POST /api/v1/auth/become-host` | Upgrade a renter account to `owner` | Authenticated |
-| **Vehicles** | `GET /api/v1/vehicles` | Filter vehicles by city, dates, category, fuel, transmission, seats, max rate, keyword | Public |
+| **Auth** | `GET / PATCH /api/v1/auth/me` | Read or update authenticated user profile & driver's license | Authenticated |
+| **Auth** | `POST /api/v1/auth/become-host` | Permanently activate the Host Dashboard (`is_host = true`) | Authenticated |
+| **Vehicles** | `GET /api/v1/vehicles` | Filter by city, dates, category, fuel, transmission, seats, max rate, keyword, or proximity (`near_lat`, `near_lng`, `radius_km`) | Public |
 | **Vehicles** | `GET /api/v1/vehicles/{id}` | Retrieve full vehicle specifications | Public |
 | **Vehicles** | `GET /api/v1/vehicles/{id}/availability` | List active reserved bookings and host-blocked date ranges | Public |
-| **Vehicles** | `POST /api/v1/vehicles/{id}/blocked-dates` | Block personal unavailability dates on a vehicle | Owner / Admin |
-| **Vehicles** | `DELETE /api/v1/vehicles/{id}/blocked-dates/{block_id}` | Remove a host-blocked unavailability range | Owner / Admin |
+| **Vehicles** | `POST / DELETE /api/v1/vehicles/{id}/blocked-dates` | Add or remove host personal unavailability dates | Owner / Admin |
 | **Vehicles** | `GET /api/v1/vehicles/{id}/reviews` | List all post-trip renter reviews for a vehicle | Public |
-| **Vehicles** | `POST /api/v1/vehicles` | Publish a new vehicle listing (with multi-photos & pickup pin) | Authenticated |
-| **Vehicles** | `PUT /api/v1/vehicles/{id}` | Update vehicle details, photos, coordinates, rate, or active flag | Owner / Admin |
-| **Vehicles** | `DELETE /api/v1/vehicles/{id}` | Delete vehicle if no active bookings exist (Rule 5) | Owner / Admin |
+| **Vehicles** | `POST / PUT / DELETE /api/v1/vehicles` | Publish, edit, or delete (Rule 5) a vehicle listing | Owner / Admin |
 | **Bookings** | `POST /api/v1/bookings` | Create conflict-checked booking with license, mock payment & server CHF price | Authenticated |
-| **Bookings** | `GET /api/v1/bookings` | List bookings filtered by `renter_id`, `vehicle_id`, `owner_id`, `status` (with unread chat counts) | Public / Filtered |
-| **Bookings** | `GET /api/v1/bookings/{id}` | Inspect a single booking | Public |
-| **Bookings** | `PATCH /api/v1/bookings/{id}` | Approve (`CONFIRMED`), cancel (`CANCELLED` with 24h refund calculation), or complete (`COMPLETED`) | Renter (cancel) / Owner / Admin |
-| **Reviews** | `POST /api/v1/bookings/{id}/review` | Submit a 1–5 star post-trip review on a `COMPLETED` booking | Renter / Admin |
-| **Chat** | `GET / POST /api/v1/bookings/{id}/messages` | Read (marks incoming messages read) & send 1-on-1 booking messages | Renter / Host / Admin |
+| **Bookings** | `GET /api/v1/bookings` | List bookings filtered by `renter_id`, `vehicle_id`, `owner_id`, `status` | Filtered |
+| **Bookings** | `GET /api/v1/bookings/{id}` | Inspect a single booking (OWASP API1 ownership enforced) | Renter / Owner / Admin (`401`/`403`) |
+| **Bookings** | `PATCH /api/v1/bookings/{id}` | Approve (`CONFIRMED`), cancel (`CANCELLED` + 24h refund), or complete (`COMPLETED`) | Renter (cancel) / Owner / Admin |
+| **Reviews** | `POST /api/v1/bookings/{id}/review` | Submit a 1–5★ post-trip review on a `COMPLETED` booking | Renter / Admin |
+| **Chat** | `GET / POST /api/v1/bookings/{id}/messages` | Read (marks incoming read) & send 1-on-1 booking messages | Renter / Host / Admin |
 | **Handover** | `GET / PUT /api/v1/bookings/{id}/handover` | Inspect & submit check-in/check-out photos, mileage, license check & dual confirmation | Renter / Host / Admin |
-| **Notifications** | `GET /api/v1/notifications` | List in-app notifications (`POST .../{id}/read`, `POST .../read-all`) | Authenticated |
-| **Admin** | `GET /api/v1/admin/stats` | Platform KPIs & CHF revenue/volume | **Admin only (403)** |
-| **Admin** | `GET /api/v1/admin/users` | List all users with fleet & booking stats | **Admin only (403)** |
-| **Admin** | `PATCH /api/v1/admin/users/{id}` | Update user role or active status | **Admin only (403)** |
-| **Admin** | `GET /api/v1/admin/vehicles` | List all vehicles platform-wide | **Admin only (403)** |
-| **Admin** | `PATCH /api/v1/admin/vehicles/{id}` | Toggle vehicle status or edit fields | **Admin only (403)** |
-| **Admin** | `DELETE /api/v1/admin/vehicles/{id}` | Remove vehicle (enforces Rule 5) | **Admin only (403)** |
-| **Admin** | `GET /api/v1/admin/bookings` | List all bookings across all users | **Admin only (403)** |
-| **Admin** | `PATCH /api/v1/admin/bookings/{id}` | Update any booking's status | **Admin only (403)** |
-| **Dev** | `POST /api/v1/reset` | Reset `data/easydrive.db` to initial demo seed data | Public (Dev) |
+| **Notifications** | `GET / POST /api/v1/notifications` | List in-app notifications & mark as read | Authenticated |
+| **Admin** | `/api/v1/admin/*` | Platform KPIs, user governance, fleet moderation, booking oversight | **Admin only (`401`/`403`)** |
+| **Dev** | `POST /api/v1/reset` | Reset database to initial demo seed data | Public (Dev/Demo only) |
 
 ---
 
-## Running Locally & Testing
+## 3. Integration & Architecture (Milestone 3)
 
-### 1. Setup Environment
+### Architecture: Logical Layers vs. Deployment Tiers
+
+#### Logical Layers
+- **Presentation Layer ([`app/static/`](app/static/)):** Static single-page HTML/CSS/JavaScript frontend (`index.html`, `styles.css`, `app.js`, `i18n.js`, `hero-art.jpg`) served directly by FastAPI (chosen for zero build step, instant Codespaces startup, and direct `fetch()` integration with the REST API).
+- **API / Transport Layer ([`app/main.py`](app/main.py), [`app/models.py`](app/models.py)):** FastAPI routes, Pydantic v2 validation, OpenAPI schema generation, and authentication dependencies (`get_optional_user`, `get_current_user`, `require_admin`).
+- **Business Logic & Auth Layer ([`app/services.py`](app/services.py), [`app/auth.py`](app/auth.py)):** Domain rules (Rules 1–5, Haversine distance sorting, 24h cancellation refund logic, OWASP API1 ownership checks, PBKDF2-HMAC-SHA256 password hashing).
+- **Persistence Layer ([`app/storage.py`](app/storage.py)):** Parameterized SQL queries across 9 relational tables (`users`, `sessions`, `vehicles`, `bookings`, `messages`, `handover_protocols`, `reviews`, `vehicle_blocked_dates`, `notifications`). Automatically uses **Supabase PostgreSQL** when `DATABASE_URL` is set, or falls back to local **SQLite (`DATA_DIR/easydrive.db`, default `data/easydrive.db`)**.
+
+#### Deployment Tiers
+1. **Local / GitHub Codespaces (2-Tier):** Browser ↔ FastAPI + local SQLite (`data/easydrive.db`) — zero secrets required for grading and reproducibility.
+2. **Docker Container (2-Tier with Volume):** Browser ↔ Docker container ([`Dockerfile`](Dockerfile), `DATA_DIR=/data` mounted volume).
+3. **Cloud Production (3-Tier):** Browser ↔ Render Web Service ([`render.yaml`](render.yaml), HTTPS) ↔ Supabase Managed PostgreSQL (`DATABASE_URL`).
+
+### End-to-End Interaction Trace (Milestone 3)
+
+**Example 1 — Creating a Booking (`User action → interface → API request → business rule → storage → response → visible result`):**
+
+| Step | What happens in EasyDrive | Relevant Code / Data |
+|---|---|---|
+| **User action** | Signed-in renter selects a car, picks valid future dates in the calendar, enters driver's license (if missing) & mock card details, and clicks **Confirm & Pay**. | [`app/static/index.html`](app/static/index.html) (`#booking-dialog`) & [`app/static/app.js`](app/static/app.js) (`handleBookingSubmit`) |
+| **Request** | Browser sends `POST /api/v1/bookings` with JSON body `{vehicle_id, start_date, end_date, drivers_license_number, payment_*}` and automatic `HttpOnly` session cookie. | `apiFetch("/api/v1/bookings", { method: "POST", ... })` in `app.js` → `create_booking_endpoint` in [`app/main.py`](app/main.py) |
+| **Processing & storage** | Pydantic validates future dates & numeric card format; `services.create_booking` checks Rules 1–4 (no overlap with bookings/blocked dates, not own car, server CHF price); `insert_booking_row` writes to `bookings` table in SQLite or Supabase PostgreSQL and creates a host notification. | [`app/models.py`](app/models.py) (`BookingCreate`), [`app/services.py`](app/services.py) (`create_booking`), [`app/storage.py`](app/storage.py) (`insert_booking_row`) |
+| **Result** | API returns `201 Created` with the persisted `Booking` JSON (`booking_id`, `total_price_chf`, `payment_status: "PAID"`). Frontend displays *"Thank you for your payment!"*, updates My Trips, and grays out those dates on the calendar. | `renderBookingSuccessSummary` in [`app/static/app.js`](app/static/app.js) |
+
+**Example 2 — Proximity Search (e.g., searching `"Binningen"`):**
+- User enters *"Binningen"* in the Hero search bar → `resolvePlaceToCoords("Binningen")` resolves coordinates (`47.5378, 7.5731`) via built-in Swiss town coordinates / OpenStreetMap Nominatim → browser calls `GET /api/v1/vehicles?near_lat=47.5378&near_lng=7.5731` → `services.list_available_vehicles` computes Haversine `distance_km` for every available car and sorts nearest-first → UI displays the proximity banner, `~2.7 km away` badges on Basel cars, and pins both *Binningen* and the nearest cars on the Leaflet map.
+
+### Demo Accounts (Purpose & Real-World Production Note)
+
+> **Why we include demo accounts:** For convenient testing, coaching demos, and grading, EasyDrive seeds 5 ready-to-use demo accounts (including a quick navbar Demo Switcher and `POST /api/v1/reset`) so reviewers can immediately test renter flows (with and without a saved driver's license), host onboarding (`is_host = false` vs. `is_host = true`), and Admin governance without creating accounts from scratch.
+>
+> **Real-world production note:** In a real-world production deployment, **all hardcoded demo accounts, default demo passwords, the navbar Demo Account Switcher, and the public `POST /api/v1/reset` endpoint would obviously be removed**, and replaced with standard email verification, password reset flows, and rate limiting.
+
+| Name | Email | Password | Role | Host Status | User ID |
+|---|---|---|---|---|---|
+| **Admin User** | `admin@easydrive.ch` | `admin123` | `admin` | Active Host | `1` |
+| **Lukas Meier** | `lukas.meier@example.ch` | `owner123` | `user` (Licensed) | Active Host | `12` |
+| **Elena Rossi** | `elena.rossi@example.ch` | `owner123` | `user` (Licensed) | Active Host | `15` |
+| **Anna Keller** | `anna.keller@example.ch` | `renter123` | `user` (No License) | Not Host yet *(shows "Become a Host")* | `42` |
+| **Marc Weber** | `marc.weber@example.ch` | `renter123` | `user` (No License) | Not Host yet *(shows "Become a Host")* | `48` |
+
+---
+
+## 4. Running Locally, Docker & Cloud Deployment
+
+### 1. Local / GitHub Codespaces Setup (Zero Config)
 
 Requires **Python 3.10+**. From the repository root:
 
@@ -151,49 +171,101 @@ python -m venv .venv
 
 # Windows PowerShell:
 .\.venv\Scripts\Activate.ps1
-# macOS / Linux / Codespaces:
+# macOS / Linux / GitHub Codespaces:
 # source .venv/bin/activate
 
 pip install -r requirements.txt
-```
-
-### 2. Start the Application
-
-```powershell
-.\.venv\Scripts\uvicorn.exe app.main:app --reload --host 127.0.0.1 --port 8000
+uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
 ```
 
 - **Web Application UI:** [http://127.0.0.1:8000](http://127.0.0.1:8000)
 - **Interactive Swagger Docs:** [http://127.0.0.1:8000/docs](http://127.0.0.1:8000/docs)
 - **OpenAPI JSON:** [http://127.0.0.1:8000/openapi.json](http://127.0.0.1:8000/openapi.json)
 
-### 3. Run the Automated Test Suite
+*(In GitHub Codespaces, forward port `8000` and open the forwarded URL; when `DATABASE_URL` is unset, EasyDrive automatically creates and seeds `data/easydrive.db` without needing any secrets.)*
+
+### 2. Running with Docker (Optional)
+
+A [`Dockerfile`](Dockerfile) and [`.dockerignore`](.dockerignore) are included using `DATA_DIR=/data` for SQLite persistence:
+
+```bash
+docker build -t easydrive .
+docker run --rm -p 8000:8000 -v easydrive_data:/data easydrive
+```
+
+### 3. Cloud Deployment (Render Free Tier + Supabase PostgreSQL)
+
+EasyDrive is deployed using **Render** (web hosting) and **Supabase** (managed PostgreSQL database), while keeping all business logic in [`app/services.py`](app/services.py) and parameterized SQL queries in [`app/storage.py`](app/storage.py):
+
+- When `DATABASE_URL` is set to our Supabase PostgreSQL Session Pooler URI (see [`.env.example`](.env.example) and [`render.yaml`](render.yaml)), EasyDrive automatically initializes all 9 tables and persists all data in **Supabase PostgreSQL**.
+- **Note (Render Free Tier Cold Start):** Because the live deployment runs on Render's **free tier**, the web service spins down after inactivity. The **initial page load may take ~30–50 seconds** while the container starts up again.
+
+---
+
+## 5. Testing, Security Policy & Known Limitations
+
+### Automated Test Suite (`pytest -v`)
 
 ```bash
 pytest -v
 ```
 
-`tests/test_api.py` (**19 passing tests**) verifies:
-- All Milestone 2 & 3 core rules (city/date availability filtering, booking creation & SQLite persistence, double-booking `409`, invalid dates `422`, self-booking `400`, active-booking deletion protection `409`).
-- Unified accounts (`user`/`admin`), profile & optional driver's license flow, mock payment checkout, 1-on-1 participant-guarded chat, and manual in-person handover protocol with dual confirmation.
-- Post-trip reviews & dynamic vehicle rating updates, host blocked dates (`409 VEHICLE_BLOCKED`), 24-hour cancellation refund rules, in-app notifications, unread chat counters, multi-photo galleries, and custom pickup coordinates.
-- Strict Admin access control (`401`/`403` for non-admins), KPI calculation, user governance, fleet moderation, booking oversight, and database reset.
+### Recorded Checks (Milestone 3 & Security Verification)
 
-### 4. Cloud Deployment (Render + Supabase PostgreSQL)
+| Case | Action or Input | Expected Result | Observed Result |
+|---|---|---|---|
+| **Success — Booking & Persistence** | `POST /api/v1/bookings` with valid future dates, license & mock card | `201 Created`, server-calculated CHF total, persisted in DB | Passed (`test_create_booking_with_mock_payment_and_license_persists_to_sqlite`) |
+| **Success — Nearest-Car Search** | `GET /api/v1/vehicles?near_lat=47.5378&near_lng=7.5731` (*Binningen*) | Returns Basel cars sorted nearest-first with `distance_km` (~2–4 km) | Passed (`test_proximity_search_returns_nearest_cars_sorted_by_distance`) |
+| **Success — Permanent Host Activation** | `POST /api/v1/auth/become-host` as Anna (`is_host: false`) | `200 OK`, `is_host` becomes `true` permanently in DB | Passed (`test_become_host_persists_permanently_for_user`) |
+| **Error — Double-Booking (Rule 1)** | `POST /api/v1/bookings` overlapping an active booking | `409 Conflict` (`VEHICLE_UNAVAILABLE`), DB unchanged | Passed (`test_create_booking_conflict_leaves_sqlite_unchanged`) |
+| **Error — Past Dates & Invalid Card** | Past `start_date` or letters in card/expiry/CVC | `422 Unprocessable Entity`, rejected by Pydantic & UI | Passed (`test_booking_and_blocking_in_the_past_rejected`, `test_payment_fields_reject_letters_and_invalid_formats`) |
+| **Security — OWASP API1 & API5** | Unrelated user reads `GET /api/v1/bookings/9001` or `/api/v1/admin/stats` | `401` unauthenticated, `403 Forbidden` for unauthorized users | Passed (`test_booking_detail_enforces_object_level_ownership_owasp_api1`, `test_admin_endpoints_reject_unauthenticated_and_non_admin_users`) |
 
-EasyDrive is deployed using **Render** (web hosting) and **Supabase** (hosted PostgreSQL database), while keeping all business logic in [`app/services.py`](app/services.py) and database queries in [`app/storage.py`](app/storage.py):
+### Security Policy & Known Limitations
 
-- **Cloud Deployment (Render Free Tier + Supabase):** When `DATABASE_URL` is set to our Supabase PostgreSQL Session Pooler URI (see [`.env.example`](.env.example) and [`render.yaml`](render.yaml)), EasyDrive automatically initializes all tables and persists all data in **Supabase PostgreSQL**.
-  > **Note (Render Free Tier Cold Start):** Because the live deployment runs on Render's **free tier**, the web service spins down after periods of inactivity. When opening the deployed URL after idle time, the **initial page load may take ~30–50 seconds** while the container starts up again.
-- **GitHub Codespaces & Local Dev (Zero Config):** When `DATABASE_URL` is unset, EasyDrive automatically falls back to local **SQLite (`data/easydrive.db`)** and seeds all demo data on startup—so it runs immediately in any GitHub Codespace without requiring secrets.
+| Area | Policy / Control Implemented | Reproducible Check |
+|---|---|---|
+| **Password Storage** | Per-user salted `PBKDF2-HMAC-SHA256` (120,000 iterations) with constant-time `hmac.compare_digest` in [`app/auth.py`](app/auth.py). | `test_unified_user_can_both_rent_and_list_vehicles_immediately` |
+| **Session Cookies & Tokens** | Server-side DB sessions (`sessions` table) via `HttpOnly`, `SameSite=Lax`, and automatic `Secure` flag over HTTPS (`X-Forwarded-Proto: https`) + Bearer token header. | Inspect `Set-Cookie` header on `POST /api/v1/auth/login` |
+| **Object-Level Auth (OWASP API1)** | `GET /api/v1/bookings/{id}`, `/messages`, `/handover`, and status updates verify renter, vehicle owner, or admin (`401`/`403`). | `test_booking_detail_enforces_object_level_ownership_owasp_api1` |
+| **Function-Level Auth (OWASP API5)** | All `/api/v1/admin/*` routes use `Depends(require_admin)` returning `401`/`403 ADMIN_REQUIRED`. | `test_admin_endpoints_reject_unauthenticated_and_non_admin_users` |
+| **SQL Injection & Validation** | Parameterized SQLite/PostgreSQL queries in [`app/storage.py`](app/storage.py); strict Pydantic v2 models in [`app/models.py`](app/models.py). | Full `pytest -v` suite |
+| **Secrets Management** | `DATABASE_URL` injected via environment variables (`.env` gitignored; see [`.env.example`](.env.example)). No credentials committed. | Inspect `.gitignore` & `.env.example` |
+
+**Known Limitations (Course Scope):**
+- **Mock Payment:** Credit card details are stored as demo text fields—no real PCI-DSS payment gateway (Stripe/Twint) is integrated.
+- **Demo Accounts & Reset Route:** Included strictly for coursework testing and grading; would be removed in production.
+- **In-App Notifications Only:** No SMTP email or mobile push notifications are connected.
 
 ---
 
-## Visual Mockups & References
+## 6. Project Management & Milestone Progress
 
-| 1. Home & Search (`01-home-search.jpg`) | 2. Vehicle Overview (`02-vehicle-overview.jpg`) |
-|---|---|
-| ![Home and Search Mockup](docs/sketches/01-home-search.jpg) | ![Vehicle Overview Mockup](docs/sketches/02-vehicle-overview.jpg) |
+| Milestone | Deliverable / Evidence | Status |
+|---|---|---|
+| **Milestone 1 — Design Draft** | Scenario, user stories, workflow, sketches ([`docs/sketches/`](docs/sketches/)), sample JSON ([`docs/sample-data/`](docs/sample-data/)), business rules | Completed |
+| **Milestone 2 — API Contract & Backend** | OpenAPI contract ([`docs/openapi.yaml`](docs/openapi.yaml)), FastAPI REST API, relational SQLite/PostgreSQL persistence, automated `pytest` tests | Completed |
+| **Milestone 3 — Integration & Final Release** | Connected multi-language frontend (`EN/DE/FR/IT`), proximity map search, streamlined My Trips list, Host onboarding modal, OWASP API1/API5 security, Docker & Render + Supabase deployment | Completed |
 
-- **Libraries:** [FastAPI](https://fastapi.tiangolo.com/), [Pydantic v2](https://docs.pydantic.dev/), [Uvicorn](https://www.uvicorn.org/), [SQLite3](https://docs.python.org/3/library/sqlite3.html), and [Pytest](https://docs.pytest.org/).
+---
+
+## 7. Libraries, Services & References
+
+### Backend Python Libraries (`requirements.txt` & Standard Library)
+- **[FastAPI](https://fastapi.tiangolo.com/)** (`fastapi>=0.110.0`) — Web framework, routing, dependency injection, and OpenAPI generation.
+- **[Uvicorn](https://www.uvicorn.org/)** (`uvicorn[standard]>=0.29.0`) — ASGI server running FastAPI locally, in Docker, and on Render.
+- **[Pydantic v2](https://docs.pydantic.dev/)** (`pydantic>=2.6.0`) — Request/response schema validation, date checks, and card format validation.
+- **[Psycopg 3](https://www.psycopg.org/psycopg3/)** (`psycopg[binary]>=3.2.0`) — PostgreSQL driver connecting EasyDrive to Supabase PostgreSQL.
+- **[python-dotenv](https://github.com/theskumar/python-dotenv)** (`python-dotenv>=1.0.0`) — Loads optional local `.env` configuration without hardcoding secrets.
+- **[Pytest](https://docs.pytest.org/)** (`pytest>=8.0.0`) & **[HTTPX](https://www.python-httpx.org/)** (`httpx>=0.27.0`) — Automated API, business-rule, and security test suite via FastAPI `TestClient`.
+- **Python Standard Library:** `sqlite3` (zero-config local/Codespaces relational database), `hashlib` & `hmac` & `secrets` (PBKDF2-HMAC-SHA256 password hashing and session tokens), `math` (Haversine great-circle distance calculation for nearest-car search), `json`, `datetime`, `pathlib`.
+
+### Frontend Libraries & External Services
+- **[Leaflet.js 1.9.4](https://leafletjs.com/)** — Interactive map library powering the Airbnb-style Explore split map, car pickup mini-map, and Host map pin picker.
+- **[OpenStreetMap](https://www.openstreetmap.org/)** — Free map tiles (`tile.openstreetmap.org`) and **[Nominatim Geocoding API](https://nominatim.org/)** for resolving searched towns (e.g., *Binningen*) and host pickup street addresses into coordinates (paired with a built-in Swiss town fallback table).
+- **[Google Fonts](https://fonts.google.com/)** — `Inter` and `Plus Jakarta Sans` typography.
+- **Hosting & Managed Database (Optional Cloud Tier):** **[Render](https://render.com/)** (Free Tier Web Service) and **[Supabase](https://supabase.com/)** (Managed PostgreSQL).
+
+### Domain & Template References
 - **Domain Inspiration:** [Turo](https://turo.com/), [Mobility Carsharing](https://www.mobility.ch/), and [Airbnb](https://www.airbnb.com/).
+- **Course Template Lineage:** FHNW *Web-based Applications (HS26)* Python/FastAPI project template (adapted from the [Pizzeria Reference Project](https://github.com/FHNW-INT/Pizzeria_Reference_Project)).

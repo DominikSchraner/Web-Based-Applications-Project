@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from datetime import date, datetime, timezone
+import math
 from pathlib import Path
 import secrets
 from typing import Any, Dict, List, Optional
@@ -162,6 +163,7 @@ def list_users(db_path: Path = DEFAULT_DB_PATH) -> List[Dict[str, Any]]:
             "email": u["email"],
             "role": u["role"],
             "is_active": u["is_active"],
+            "is_host": u.get("is_host", False),
             "drivers_license_number": u.get("drivers_license_number"),
             "drivers_license_image": u.get("drivers_license_image"),
             "has_drivers_license": u.get("has_drivers_license", False),
@@ -192,8 +194,28 @@ def update_my_profile(
 def upgrade_to_host(
     current_user: Dict[str, Any], db_path: Path = DEFAULT_DB_PATH
 ) -> Dict[str, Any]:
-    """Backwards-compatible no-op: unified accounts can already rent and list vehicles."""
-    return current_user
+    """Permanently unlock the Host Dashboard for this user account (`is_host = True`)."""
+    updated = update_user_record(
+        user_id=current_user["user_id"],
+        is_host=True,
+        db_path=db_path,
+    )
+    assert updated is not None
+    return updated
+
+
+def _haversine_km(lat1: float, lng1: float, lat2: float, lng2: float) -> float:
+    """Compute great-circle distance in kilometers between two WGS84 coordinates."""
+    r_km = 6371.0
+    d_lat = math.radians(lat2 - lat1)
+    d_lng = math.radians(lng2 - lng1)
+    a = (
+        math.sin(d_lat / 2.0) ** 2
+        + math.cos(math.radians(lat1))
+        * math.cos(math.radians(lat2))
+        * math.sin(d_lng / 2.0) ** 2
+    )
+    return 2.0 * r_km * math.atan2(math.sqrt(a), math.sqrt(max(0.0, 1.0 - a)))
 
 
 # ---------------------------------------------------------------------------
@@ -215,6 +237,9 @@ def list_available_vehicles(
     max_daily_rate: Optional[float] = None,
     owner_id: Optional[int] = None,
     q: Optional[str] = None,
+    near_lat: Optional[float] = None,
+    near_lng: Optional[float] = None,
+    radius_km: Optional[float] = None,
     db_path: Path = DEFAULT_DB_PATH,
 ) -> List[Dict[str, Any]]:
     """Filter vehicles by active status, location, attributes, search query, and date availability."""
@@ -301,6 +326,23 @@ def list_available_vehicles(
                 continue
 
         results.append(vehicle)
+
+    if near_lat is not None and near_lng is not None:
+        enriched: List[Dict[str, Any]] = []
+        for v in results:
+            v_lat = v.get("latitude")
+            v_lng = v.get("longitude")
+            if v_lat is not None and v_lng is not None:
+                dist = round(_haversine_km(near_lat, near_lng, float(v_lat), float(v_lng)), 1)
+            else:
+                dist = 9999.0
+            enriched.append({**v, "distance_km": dist})
+        enriched.sort(key=lambda item: item["distance_km"])
+        if radius_km is not None:
+            within = [item for item in enriched if item["distance_km"] <= radius_km]
+            if within:
+                return within
+        return enriched
 
     return results
 
@@ -460,7 +502,10 @@ def create_vehicle(
         )
 
     data["owner_id"] = resolved_owner_id
-    return insert_vehicle_row(data, db_path=db_path)
+    created = insert_vehicle_row(data, db_path=db_path)
+    if not owner.get("is_host"):
+        update_user_record(user_id=resolved_owner_id, is_host=True, db_path=db_path)
+    return created
 
 
 def update_vehicle(
@@ -752,14 +797,30 @@ def list_bookings(
     return results
 
 
-def get_booking_by_id(booking_id: int, db_path: Path = DEFAULT_DB_PATH) -> Dict[str, Any]:
-    """Retrieve a single booking by ID or raise 404."""
+def get_booking_by_id(
+    booking_id: int,
+    current_user: Optional[Dict[str, Any]] = None,
+    db_path: Path = DEFAULT_DB_PATH,
+) -> Dict[str, Any]:
+    """Retrieve a single booking by ID or raise 404. Enforces OWASP API1 ownership when current_user is provided."""
     booking = get_booking_row(booking_id, db_path=db_path)
     if booking is None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail={"error": "BOOKING_NOT_FOUND", "message": f"Booking {booking_id} was not found."},
         )
+    if current_user is not None:
+        is_admin = current_user.get("role") == "admin"
+        is_owner = booking.get("owner_id") == current_user["user_id"]
+        is_renter = booking["renter_id"] == current_user["user_id"]
+        if not (is_admin or is_owner or is_renter):
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail={
+                    "error": "BOOKING_PARTICIPANT_REQUIRED",
+                    "message": "Only the renter, vehicle owner, or an administrator can view this booking.",
+                },
+            )
     return booking
 
 

@@ -27,6 +27,7 @@ class User(BaseModel):
     email: str
     role: RoleType = "user"
     is_active: bool = True
+    is_host: bool = False
     drivers_license_number: Optional[str] = None
     drivers_license_image: Optional[str] = None
     has_drivers_license: bool = False
@@ -164,6 +165,7 @@ class Vehicle(VehicleBase):
     owner_name: Optional[str] = None
     active_bookings_count: Optional[int] = None
     reviews_count: int = 0
+    distance_km: Optional[float] = None
 
 
 class BookedRange(BaseModel):
