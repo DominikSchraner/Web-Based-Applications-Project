@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from datetime import date
+import re
 from typing import Dict, List, Literal, Optional
 from pydantic import BaseModel, Field, model_validator
 
@@ -181,6 +182,11 @@ class BlockedDateCreate(BaseModel):
 
     @model_validator(mode="after")
     def validate_block_range(self) -> "BlockedDateCreate":
+        today = date.today()
+        if self.start_date < today:
+            raise ValueError(
+                f"start_date cannot be in the past (earliest allowed date is {today.isoformat()})."
+            )
         if self.end_date <= self.start_date:
             raise ValueError("end_date must be after start_date.")
         return self
@@ -223,7 +229,16 @@ class BookingCreate(BaseModel):
 
     @model_validator(mode="after")
     def validate_booking_create(self) -> "BookingCreate":
-        """Rule 2 (Valid Date Ranges): end_date must be strictly after start_date (min 1 day)."""
+        """Rule 2 (Valid Date Ranges) & Payment Field Validation:
+        - start_date cannot be in the past
+        - end_date must be strictly after start_date (min 1 day)
+        - payment_card_number, payment_expiry, and payment_cvc must be numeric in valid formats
+        """
+        today = date.today()
+        if self.start_date < today:
+            raise ValueError(
+                f"Pick-up date cannot be in the past (earliest allowed date is {today.isoformat()})."
+            )
         if self.end_date <= self.start_date:
             raise ValueError("end_date must be after start_date (minimum rental duration is 1 day).")
         if self.drivers_license_number is not None:
@@ -234,6 +249,27 @@ class BookingCreate(BaseModel):
             val = getattr(self, attr)
             if val is not None:
                 setattr(self, attr, val.strip() or None)
+
+        if self.payment_card_number is not None:
+            if not re.fullmatch(r"[\d\s-]+", self.payment_card_number):
+                raise ValueError("Card number must contain digits only.")
+            digits_only = re.sub(r"\D", "", self.payment_card_number)
+            if not (13 <= len(digits_only) <= 19):
+                raise ValueError("Card number must contain between 13 and 19 digits.")
+
+        if self.payment_expiry is not None:
+            match = re.fullmatch(r"(0[1-9]|1[0-2])/(\d{2})", self.payment_expiry)
+            if not match:
+                raise ValueError("Card expiry must be numeric in MM/YY format (e.g., 12/28).")
+            exp_month = int(match.group(1))
+            exp_year = 2000 + int(match.group(2))
+            if (exp_year, exp_month) < (today.year, today.month):
+                raise ValueError("Card expiry date cannot be in the past.")
+
+        if self.payment_cvc is not None:
+            if not re.fullmatch(r"\d{3,4}", self.payment_cvc):
+                raise ValueError("CVC must be 3 or 4 digits only.")
+
         return self
 
 

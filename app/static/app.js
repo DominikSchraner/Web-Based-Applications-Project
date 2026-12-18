@@ -37,34 +37,13 @@ const state = {
   pickerMarker: null,
   modalPhotos: [],
   modalPhotoIndex: 0,
-  calendarMonth: new Date(2026, 11, 1), // Dec 2026 default
+  calendarMonth: new Date(new Date().getFullYear(), new Date().getMonth(), 1),
   vehicleFormPhotos: [],
-  selectedVehicleReviews: [],
-  activeAuthTab: "login",
-  activeReviewBooking: null,
-  activeBlockVehicle: null,
-  editingVehicle: null,
 };
 
 // ---------------------------------------------------------------------------
-// Helpers, i18n Wrappers & Formatting
+// Helpers & Formatting
 // ---------------------------------------------------------------------------
-
-function tr(key, params) {
-  return window.I18N ? window.I18N.t(key, params) : key;
-}
-
-function trVal(prefix, value) {
-  return window.I18N ? window.I18N.translateValue(prefix, value) : String(value || "");
-}
-
-function currentLocale() {
-  return window.I18N ? window.I18N.getLocale() : "en-CH";
-}
-
-function dayUnit(days) {
-  return tr(days === 1 ? "explore.daySingular" : "explore.dayPlural");
-}
 
 function escapeHtml(value) {
   if (value === null || value === undefined) return "";
@@ -85,7 +64,7 @@ function formatTimestamp(isoStr) {
   if (!isoStr) return "";
   const dt = new Date(isoStr);
   if (Number.isNaN(dt.getTime())) return isoStr;
-  return dt.toLocaleString(currentLocale(), {
+  return dt.toLocaleString(undefined, {
     month: "short",
     day: "numeric",
     hour: "2-digit",
@@ -100,6 +79,146 @@ function getInitials(name) {
     .slice(0, 2)
     .map((p) => p[0].toUpperCase())
     .join("");
+}
+
+function getTodayIso() {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, "0");
+  const d = String(now.getDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+}
+
+function addDaysIso(isoStr, daysToAdd) {
+  const parts = String(isoStr || "").split("-").map(Number);
+  if (parts.length !== 3 || parts.some(Number.isNaN)) return getTodayIso();
+  const dt = new Date(parts[0], parts[1] - 1, parts[2] + daysToAdd);
+  return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, "0")}-${String(dt.getDate()).padStart(2, "0")}`;
+}
+
+function applyMinDateConstraints() {
+  const today = getTodayIso();
+  const tomorrow = addDaysIso(today, 1);
+
+  const pairs = [
+    ["hero-start-date", "hero-end-date"],
+    ["bd-start-date", "bd-end-date"],
+    ["blk-start-date", "blk-end-date"],
+  ];
+
+  pairs.forEach(([startId, endId]) => {
+    const startEl = document.getElementById(startId);
+    const endEl = document.getElementById(endId);
+    if (startEl) startEl.min = today;
+    if (endEl) {
+      const baseStart = startEl && startEl.value && startEl.value >= today ? startEl.value : today;
+      endEl.min = addDaysIso(baseStart, 1) || tomorrow;
+    }
+  });
+}
+
+function validatePaymentFields(cardNumber, expiry, cvc) {
+  const cleanNumber = String(cardNumber || "").trim();
+  const cleanExpiry = String(expiry || "").trim();
+  const cleanCvc = String(cvc || "").trim();
+
+  if (!/^[\d\s-]+$/.test(cleanNumber)) {
+    return { valid: false, fieldId: "bd-cc-number", message: tr("booking.ccNumberDigitsOnly") };
+  }
+  const digits = cleanNumber.replace(/\D/g, "");
+  if (digits.length < 13 || digits.length > 19) {
+    return { valid: false, fieldId: "bd-cc-number", message: tr("booking.ccNumberLength") };
+  }
+
+  const expMatch = /^(0[1-9]|1[0-2])\/(\d{2})$/.exec(cleanExpiry);
+  if (!expMatch) {
+    return { valid: false, fieldId: "bd-cc-expiry", message: tr("booking.ccExpiryFormat") };
+  }
+  const expMonth = Number(expMatch[1]);
+  const expYear = 2000 + Number(expMatch[2]);
+  const now = new Date();
+  if (expYear < now.getFullYear() || (expYear === now.getFullYear() && expMonth < now.getMonth() + 1)) {
+    return { valid: false, fieldId: "bd-cc-expiry", message: tr("booking.ccExpiryExpired") };
+  }
+
+  if (!/^\d{3,4}$/.test(cleanCvc)) {
+    return { valid: false, fieldId: "bd-cc-cvc", message: tr("booking.ccCvcInvalid") };
+  }
+
+  return { valid: true };
+}
+
+function bindPaymentInputFormatters() {
+  const allowNavKey = (e) => {
+    if (e.ctrlKey || e.metaKey || e.altKey) return true;
+    return [
+      "Backspace",
+      "Delete",
+      "Tab",
+      "Escape",
+      "Enter",
+      "ArrowLeft",
+      "ArrowRight",
+      "ArrowUp",
+      "ArrowDown",
+      "Home",
+      "End",
+    ].includes(e.key);
+  };
+
+  const ccNumber = document.getElementById("bd-cc-number");
+  if (ccNumber) {
+    ccNumber.addEventListener("keydown", (e) => {
+      if (allowNavKey(e)) return;
+      if (!/^\d$/.test(e.key)) {
+        e.preventDefault();
+      }
+    });
+    ccNumber.addEventListener("input", () => {
+      const digits = ccNumber.value.replace(/\D/g, "").slice(0, 19);
+      ccNumber.value = digits.replace(/(\d{4})(?=\d)/g, "$1 ");
+      ccNumber.setCustomValidity("");
+    });
+  }
+
+  const ccExpiry = document.getElementById("bd-cc-expiry");
+  if (ccExpiry) {
+    ccExpiry.addEventListener("keydown", (e) => {
+      if (allowNavKey(e)) return;
+      if (e.key === "/" && ccExpiry.value.length === 2 && !ccExpiry.value.includes("/")) return;
+      if (!/^\d$/.test(e.key)) {
+        e.preventDefault();
+      }
+    });
+    ccExpiry.addEventListener("input", (e) => {
+      let digits = ccExpiry.value.replace(/\D/g, "").slice(0, 4);
+      if (digits.length === 1 && Number(digits[0]) > 1) {
+        digits = `0${digits}`;
+      }
+      if (digits.length > 2) {
+        ccExpiry.value = `${digits.slice(0, 2)}/${digits.slice(2, 4)}`;
+      } else if (digits.length === 2 && e.inputType !== "deleteContentBackward") {
+        ccExpiry.value = `${digits}/`;
+      } else {
+        ccExpiry.value = digits;
+      }
+      ccExpiry.setCustomValidity("");
+    });
+  }
+
+  const ccCvc = document.getElementById("bd-cc-cvc");
+  if (ccCvc) {
+    ccCvc.addEventListener("keydown", (e) => {
+      if (allowNavKey(e)) return;
+      if (!/^\d$/.test(e.key)) {
+        e.preventDefault();
+      }
+    });
+    ccCvc.addEventListener("input", () => {
+      ccCvc.value = ccCvc.value.replace(/\D/g, "").slice(0, 4);
+      ccCvc.setCustomValidity("");
+    });
+  }
 }
 
 function calcDaysBetween(startStr, endStr) {
@@ -125,9 +244,8 @@ function showToast(message, type = "info") {
   }, 4500);
 }
 
-function extractErrorMessage(data, fallback) {
-  const defaultMsg = fallback || tr("err.generic");
-  if (!data) return defaultMsg;
+function extractErrorMessage(data, fallback = "Something went wrong.") {
+  if (!data) return fallback;
   if (typeof data.detail === "string") return data.detail;
   if (data.detail && typeof data.detail === "object") {
     if (data.detail.message) return data.detail.message;
@@ -135,7 +253,7 @@ function extractErrorMessage(data, fallback) {
       return data.detail.map((err) => err.msg || JSON.stringify(err)).join(" ");
     }
   }
-  return defaultMsg;
+  return fallback;
 }
 
 async function apiFetch(url, options = {}) {
@@ -157,7 +275,7 @@ async function apiFetch(url, options = {}) {
   }
 
   if (!response.ok) {
-    const error = new Error(extractErrorMessage(data, tr("err.requestFailed", { status: response.status })));
+    const error = new Error(extractErrorMessage(data, `Request failed (${response.status})`));
     error.status = response.status;
     error.code = data?.detail?.error || null;
     error.payload = data;
@@ -173,7 +291,7 @@ async function apiFetch(url, options = {}) {
 function readImageFileAsDataUrl(file, maxWidth = 960) {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
-    reader.onerror = () => reject(new Error(tr("err.imageRead")));
+    reader.onerror = () => reject(new Error("Could not read selected image file."));
     reader.onload = () => {
       const rawUrl = reader.result;
       const img = new Image();
@@ -218,8 +336,8 @@ function vehicleIllustration(category, fuelType) {
   const bodyPath = isVan
     ? "M36 96 L42 48 C44 38 52 34 64 34 L214 34 C228 34 240 46 246 66 L256 84 C260 92 256 102 246 102 L44 102 C38 102 35 99 36 96 Z"
     : isSuv
-    ? "M34 94 L46 64 L78 38 C86 33 96 32 108 32 L182 32 C198 32 212 42 224 58 L254 68 C262 72 264 92 254 100 L42 100 C34 100 32 97 34 94 Z"
-    : "M34 94 L50 68 L88 42 C98 36 110 34 126 34 L178 34 C194 34 210 46 226 64 L256 72 C264 76 264 94 254 100 L42 100 C34 100 32 97 34 94 Z";
+      ? "M34 94 L46 64 L78 38 C86 33 96 32 108 32 L182 32 C198 32 212 42 224 58 L254 68 C262 72 264 92 254 100 L42 100 C34 100 32 97 34 94 Z"
+      : "M34 94 L50 68 L88 42 C98 36 110 34 126 34 L178 34 C194 34 210 46 226 64 L256 72 C264 76 264 94 254 100 L42 100 C34 100 32 97 34 94 Z";
 
   const winPath = isVan
     ? "M56 64 L62 42 L206 42 L228 64 Z"
@@ -238,11 +356,10 @@ function vehicleIllustration(category, fuelType) {
         <circle cx="86" cy="100" r="8" fill="#94a3b8"/>
         <circle cx="212" cy="100" r="20" fill="#0f172a" stroke="#f8fafc" stroke-width="4"/>
         <circle cx="212" cy="100" r="8" fill="#94a3b8"/>
-        ${
-          fuelType === "electric"
-            ? `<path d="M150 74 L142 86 H149 L146 96 L157 82 H150 L153 74 Z" fill="${palette.accent}"/>`
-            : ""
-        }
+        ${fuelType === "electric"
+        ? `<path d="M150 74 L142 86 H149 L146 96 L157 82 H150 L153 74 Z" fill="${palette.accent}"/>`
+        : ""
+      }
       </svg>
     `,
   };
@@ -278,7 +395,7 @@ function updateAuthUI() {
 
     const rolePill = document.getElementById("user-role-pill");
     const isAdmin = state.user.role === "admin";
-    rolePill.textContent = isAdmin ? tr("nav.roleAdmin") : tr("nav.roleMember");
+    rolePill.textContent = isAdmin ? "ADMIN" : "MEMBER";
     rolePill.className = `role-pill role-${state.user.role}`;
 
     if (isAdmin) {
@@ -340,7 +457,7 @@ async function loginWithCredentials(email, password) {
   });
   state.user = result.user;
   updateAuthUI();
-  showToast(tr("auth.signedInToast", { name: state.user.name }), "success");
+  showToast(`Signed in as ${state.user.name}`, "success");
   await refreshCurrentView();
 }
 
@@ -352,7 +469,7 @@ async function logoutUser() {
   }
   state.user = null;
   updateAuthUI();
-  showToast(tr("auth.loggedOutToast"), "info");
+  showToast("You have been logged out.", "info");
   await refreshCurrentView();
 }
 
@@ -364,7 +481,6 @@ function openAuthDialog(defaultTab = "login") {
 }
 
 function setAuthTab(tabName) {
-  state.activeAuthTab = tabName;
   document.querySelectorAll(".auth-tab").forEach((btn) => {
     if (btn.dataset.authTab) {
       btn.classList.toggle("active", btn.dataset.authTab === tabName);
@@ -373,7 +489,7 @@ function setAuthTab(tabName) {
   document.getElementById("login-form").classList.toggle("hidden", tabName !== "login");
   document.getElementById("register-form").classList.toggle("hidden", tabName !== "register");
   document.getElementById("auth-dialog-title").textContent =
-    tabName === "login" ? tr("auth.loginTitle") : tr("auth.registerTitle");
+    tabName === "login" ? "Log in to EasyDrive" : "Create Your EasyDrive Account";
   hideAlert("auth-feedback");
 }
 
@@ -444,7 +560,7 @@ function loadProfileView() {
   document.getElementById("profile-display-name").textContent = u.name;
   document.getElementById("profile-display-email").textContent = u.email;
   document.getElementById("profile-role-badge").textContent =
-    u.role === "admin" ? tr("profile.roleAdmin") : tr("profile.roleUnified");
+    u.role === "admin" ? "ADMINISTRATOR" : "UNIFIED MEMBER";
 
   document.getElementById("profile-name-input").value = u.name || "";
   document.getElementById("profile-dl-number").value = u.drivers_license_number || "";
@@ -461,15 +577,15 @@ function renderProfileLicensePreview() {
   const previewImg = document.getElementById("profile-dl-preview-img");
   const hasLicense = Boolean(
     (state.user && state.user.has_drivers_license) ||
-      document.getElementById("profile-dl-number").value.trim() ||
-      state.profileLicenseImageData
+    document.getElementById("profile-dl-number").value.trim() ||
+    state.profileLicenseImageData
   );
 
   if (hasLicense) {
-    badge.textContent = tr("profile.dlSaved");
+    badge.textContent = "SAVED IN PROFILE";
     badge.className = "status-badge status-ACTIVE";
   } else {
-    badge.textContent = tr("profile.dlNotAdded");
+    badge.textContent = "NOT ADDED (OPTIONAL)";
     badge.className = "status-badge status-PENDING";
   }
 
@@ -503,8 +619,8 @@ async function handleProfileSubmit(event) {
     state.user = updated;
     updateAuthUI();
     loadProfileView();
-    showAlert("profile-feedback", tr("profile.savedAlert"), "success");
-    showToast(tr("profile.updatedToast"), "success");
+    showAlert("profile-feedback", "Profile settings saved.", "success");
+    showToast("Profile updated!", "success");
   } catch (err) {
     showAlert("profile-feedback", err.message, "error");
   }
@@ -523,7 +639,11 @@ async function handleClearProfileLicense() {
     state.user = updated;
     updateAuthUI();
     loadProfileView();
-    showAlert("profile-feedback", tr("profile.clearedAlert"), "warning");
+    showAlert(
+      "profile-feedback",
+      "Driver's license removed from your profile. You will be asked to enter it during your next checkout.",
+      "warning"
+    );
   } catch (err) {
     showAlert("profile-feedback", err.message, "error");
   }
@@ -610,8 +730,8 @@ function renderExploreMap(vehicles, days) {
           <p class="map-popup-title">${escapeHtml(v.make)} ${escapeHtml(v.model)}</p>
           <p class="map-popup-addr">📍 ${escapeHtml(v.pickup_address || v.location)}</p>
           <div class="map-popup-footer">
-            <strong>${formatCHF(v.daily_rate_chf)}${escapeHtml(tr("explore.perDayShort"))}</strong>
-            <button type="button" class="btn btn-primary btn-sm" data-popup-book="${v.vehicle_id}">${escapeHtml(tr("explore.reserve"))}</button>
+            <strong>${formatCHF(v.daily_rate_chf)}/day</strong>
+            <button type="button" class="btn btn-primary btn-sm" data-popup-book="${v.vehicle_id}">Reserve</button>
           </div>
         </div>
       </div>
@@ -723,7 +843,7 @@ async function fetchAndRenderVehicles() {
   const days = calcDaysBetween(start_date, end_date);
 
   if (start_date && end_date && days > 0) {
-    datesBadge.textContent = `${start_date} → ${end_date} (${days} ${dayUnit(days)})`;
+    datesBadge.textContent = `${start_date} → ${end_date} (${days} ${days === 1 ? "day" : "days"})`;
     datesBadge.classList.remove("hidden");
   } else {
     datesBadge.classList.add("hidden");
@@ -736,16 +856,16 @@ async function fetchAndRenderVehicles() {
     state.vehicles = vehicles;
 
     summary.textContent =
-      vehicles.length === 1 ? tr("explore.oneCar") : tr("explore.nCars", { count: vehicles.length });
+      vehicles.length === 1 ? "1 car available" : `${vehicles.length} cars available`;
 
     renderExploreMap(vehicles, days);
 
     if (vehicles.length === 0) {
       grid.innerHTML = `
         <div class="empty-state" style="grid-column: 1 / -1;">
-          <h3>${escapeHtml(tr("explore.noCarsTitle"))}</h3>
-          <p>${escapeHtml(tr("explore.noCarsDesc"))}</p>
-          <button type="button" class="btn btn-outline btn-sm" id="btn-inline-reset">${escapeHtml(tr("explore.resetFilters"))}</button>
+          <h3>No cars match your filters</h3>
+          <p>Try selecting another city, clearing filters, or adjusting dates.</p>
+          <button type="button" class="btn btn-outline btn-sm" id="btn-inline-reset">Reset Filters</button>
         </div>
       `;
       const inlineBtn = document.getElementById("btn-inline-reset");
@@ -758,25 +878,17 @@ async function fetchAndRenderVehicles() {
         const art = vehicleIllustration(v.category, v.fuel_type);
         const totalLine =
           days > 0
-            ? `<span class="price-trip-total">${escapeHtml(tr("explore.totalPrice", { price: formatCHF(v.daily_rate_chf * days) }))}</span>`
-            : `<span class="card-cta-hint">${escapeHtml(tr("explore.reserveArrow"))}</span>`;
+            ? `<span class="price-trip-total">${formatCHF(v.daily_rate_chf * days)} total</span>`
+            : `<span class="card-cta-hint">Reserve &rarr;</span>`;
         const isOwnCar = state.user && state.user.user_id === v.owner_id;
         const ratingVal = Number(v.rating || 5.0).toFixed(1);
         const mediaHtml = v.image_url
           ? `<img src="${escapeHtml(v.image_url)}" alt="${escapeHtml(v.make)} ${escapeHtml(v.model)}" loading="lazy" onerror="this.remove();" />`
           : art.svg;
-        const catLabel = trVal("cat", v.category);
-        const transLabel = trVal("trans", v.transmission);
-        const cardAria = tr("explore.cardAria", {
-          make: v.make,
-          model: v.model,
-          location: v.location,
-          price: formatCHF(v.daily_rate_chf),
-        });
         return `
-          <article class="vehicle-card" tabindex="0" role="button" data-open-booking="${v.vehicle_id}" aria-label="${escapeHtml(cardAria)}">
+          <article class="vehicle-card" tabindex="0" role="button" data-open-booking="${v.vehicle_id}" aria-label="Rent ${escapeHtml(v.make)} ${escapeHtml(v.model)} in ${escapeHtml(v.location)} for ${formatCHF(v.daily_rate_chf)} per day">
             <div class="vehicle-thumb" style="background: ${art.bg};">
-              <span class="thumb-badge">${v.rating >= 4.9 ? escapeHtml(tr("explore.guestFavorite")) : escapeHtml(catLabel)}</span>
+              <span class="thumb-badge">${v.rating >= 4.9 ? "Guest favorite" : escapeHtml(v.category)}</span>
               ${mediaHtml}
             </div>
             <div class="vehicle-card-body">
@@ -785,13 +897,13 @@ async function fetchAndRenderVehicles() {
                 <span class="vehicle-rating">★ ${ratingVal}</span>
               </div>
               <p class="vehicle-meta-line">
-                📍 ${escapeHtml(v.pickup_address || v.location)}${isOwnCar ? ` · <strong>${escapeHtml(tr("explore.yourCar"))}</strong>` : ""}
+                📍 ${escapeHtml(v.pickup_address || v.location)}${isOwnCar ? " · <strong>Your car</strong>" : ""}
               </p>
               <div class="vehicle-specs-inline">
-                <span>${escapeHtml(catLabel)}</span> · <span>${escapeHtml(transLabel)}</span> · <span>${escapeHtml(tr("explore.seatsCount", { count: v.seats }))}</span>
+                <span>${escapeHtml(v.category)}</span> · <span>${escapeHtml(v.transmission)}</span> · <span>${v.seats} seats</span>
               </div>
               <div class="vehicle-card-footer">
-                <span class="price-daily">${formatCHF(v.daily_rate_chf)} <span>${escapeHtml(tr("explore.perDay"))}</span></span>
+                <span class="price-daily">${formatCHF(v.daily_rate_chf)} <span>/ day</span></span>
                 ${totalLine}
               </div>
             </div>
@@ -851,7 +963,7 @@ function configureCheckoutLicenseSection() {
   dlFileInput.value = "";
 
   if (state.user && state.user.has_drivers_license) {
-    statusBadge.textContent = tr("booking.dlFromProfileBadge");
+    statusBadge.textContent = "FROM PROFILE";
     statusBadge.className = "status-badge status-ACTIVE";
     savedBox.classList.remove("hidden");
     requiredFields.classList.add("hidden");
@@ -859,8 +971,8 @@ function configureCheckoutLicenseSection() {
 
     const parts = [];
     if (state.user.drivers_license_number) parts.push(state.user.drivers_license_number);
-    if (state.user.drivers_license_image) parts.push(tr("host.photoUploaded"));
-    savedText.textContent = parts.join(" · ") || tr("booking.dlOnFile");
+    if (state.user.drivers_license_image) parts.push("Photo uploaded");
+    savedText.textContent = parts.join(" · ") || "On file";
 
     if (state.user.drivers_license_image) {
       savedThumb.src = state.user.drivers_license_image;
@@ -869,7 +981,7 @@ function configureCheckoutLicenseSection() {
       savedThumb.classList.add("hidden");
     }
   } else {
-    statusBadge.textContent = tr("booking.dlRequiredBadge");
+    statusBadge.textContent = "REQUIRED AT CHECKOUT";
     statusBadge.className = "status-badge status-PENDING";
     savedBox.classList.add("hidden");
     requiredFields.classList.remove("hidden");
@@ -900,67 +1012,9 @@ function setBookingStep(step) {
     const total = state.selectedVehicle && days > 0 ? days * Number(state.selectedVehicle.daily_rate_chf) : 0;
     const datesEl = document.getElementById("bd-step2-dates");
     const totalEl = document.getElementById("bd-step2-total");
-    if (datesEl) datesEl.textContent = `${startStr} → ${endStr} (${days} ${dayUnit(days)})`;
+    if (datesEl) datesEl.textContent = `${startStr} → ${endStr} (${days} ${days === 1 ? "day" : "days"})`;
     if (totalEl) totalEl.textContent = formatCHF(total);
   }
-}
-
-function renderBookingModalVehicleDetails() {
-  const vehicle = state.selectedVehicle;
-  if (!vehicle) return;
-  const reviews = state.selectedVehicleReviews || [];
-  const bookedRanges = state.selectedVehicleRanges || [];
-
-  document.getElementById("bd-title").textContent = `${vehicle.make} ${vehicle.model} (${vehicle.year})`;
-  document.getElementById("bd-subtitle").textContent = tr("booking.subtitle", {
-    location: vehicle.location,
-    plate: vehicle.license_plate,
-    host: vehicle.owner_name || `User #${vehicle.owner_id}`,
-  });
-
-  const pickupEl = document.getElementById("bd-pickup-address");
-  if (pickupEl) pickupEl.textContent = vehicle.pickup_address || vehicle.location;
-
-  renderModalPhotoCarousel(vehicle);
-  renderVehicleReviews(reviews, vehicle.rating);
-
-  document.getElementById("bd-description").textContent =
-    vehicle.description || tr("booking.defaultDesc");
-
-  document.getElementById("bd-specs").innerHTML = `
-    <div class="spec-cell"><span>${escapeHtml(tr("booking.specDailyRate"))}</span><strong>${formatCHF(vehicle.daily_rate_chf)}</strong></div>
-    <div class="spec-cell"><span>${escapeHtml(tr("booking.specCategory"))}</span><strong>${escapeHtml(trVal("cat", vehicle.category))}</strong></div>
-    <div class="spec-cell"><span>${escapeHtml(tr("booking.specTransmission"))}</span><strong>${escapeHtml(trVal("trans", vehicle.transmission))}</strong></div>
-    <div class="spec-cell"><span>${escapeHtml(tr("booking.specFuel"))}</span><strong>${escapeHtml(trVal("fuel", vehicle.fuel_type))}</strong></div>
-    <div class="spec-cell"><span>${escapeHtml(tr("booking.specSeats"))}</span><strong>${escapeHtml(tr("explore.seatsCount", { count: vehicle.seats }))}</strong></div>
-    <div class="spec-cell"><span>${escapeHtml(tr("booking.specRating"))}</span><strong>★ ${Number(vehicle.rating || 5).toFixed(1)} (${reviews.length})</strong></div>
-  `;
-
-  const availBox = document.getElementById("bd-availability-box");
-  const rangesEl = document.getElementById("bd-booked-ranges");
-  if (bookedRanges.length === 0) {
-    if (availBox) availBox.classList.add("hidden");
-  } else {
-    if (availBox) availBox.classList.remove("hidden");
-    rangesEl.innerHTML = bookedRanges
-      .map(
-        (r) =>
-          `<span class="booked-range-chip">${escapeHtml(r.start_date)} → ${escapeHtml(r.end_date)} (${escapeHtml(r.status === "BLOCKED" ? (r.reason || trVal("status", "BLOCKED")) : trVal("status", r.status))})</span>`
-      )
-      .join("");
-  }
-}
-
-function renderBookingSuccessSummary(booking) {
-  if (!booking) return;
-  document.getElementById("bd-success-summary").innerHTML = `
-    <div><strong>${escapeHtml(tr("booking.successBookingId"))}</strong> #${booking.booking_id} (${escapeHtml(trVal("status", booking.status))})</div>
-    <div><strong>${escapeHtml(tr("booking.successVehicle"))}</strong> ${escapeHtml(booking.vehicle_name || `Vehicle #${booking.vehicle_id}`)}</div>
-    <div><strong>${escapeHtml(tr("booking.successDates"))}</strong> ${escapeHtml(booking.start_date)} → ${escapeHtml(booking.end_date)} (${booking.rental_days} ${escapeHtml(dayUnit(booking.rental_days))})</div>
-    <div><strong>${escapeHtml(tr("booking.successTotalSaved"))}</strong> ${formatCHF(booking.total_price_chf)} · <span class="status-badge status-ACTIVE">${escapeHtml(trVal("payment", booking.payment_status))}</span></div>
-    <div><strong>${escapeHtml(tr("booking.successLicense"))}</strong> ${escapeHtml(booking.drivers_license_number || tr("booking.successPhotoAttached"))}</div>
-    <div><strong>${escapeHtml(tr("booking.successNextStep"))}</strong> ${escapeHtml(tr("booking.successNextStepText", { host: booking.owner_name || tr("booking.theHost") }))}</div>
-  `;
 }
 
 async function openBookingDialog(vehicleId) {
@@ -983,26 +1037,72 @@ async function openBookingDialog(vehicleId) {
 
     state.selectedVehicle = vehicle;
     state.selectedVehicleRanges = bookedRanges;
-    state.selectedVehicleReviews = reviews;
 
     document.getElementById("bd-vehicle-id").value = vehicle.vehicle_id;
+    document.getElementById("bd-title").textContent = `${vehicle.make} ${vehicle.model} (${vehicle.year})`;
+    document.getElementById("bd-subtitle").textContent =
+      `${vehicle.location} · Plate ${vehicle.license_plate} · Host: ${vehicle.owner_name || `User #${vehicle.owner_id}`}`;
+
+    const pickupEl = document.getElementById("bd-pickup-address");
+    if (pickupEl) pickupEl.textContent = vehicle.pickup_address || `City Center, ${vehicle.location}`;
 
     // Multi-Photo Carousel
     const gallery = Array.isArray(vehicle.photos) && vehicle.photos.length > 0
       ? vehicle.photos
       : vehicle.image_url
-      ? [vehicle.image_url]
-      : [];
+        ? [vehicle.image_url]
+        : [];
     state.modalPhotos = gallery;
     state.modalPhotoIndex = 0;
+    renderModalPhotoCarousel(vehicle);
 
-    renderBookingModalVehicleDetails();
+    // Reviews section
+    renderVehicleReviews(reviews, vehicle.rating);
 
-    // Pre-fill dates and clear mock payment inputs
+    document.getElementById("bd-description").textContent =
+      vehicle.description || "Well-maintained peer-to-peer vehicle ready for Swiss road trips.";
+
+    document.getElementById("bd-specs").innerHTML = `
+      <div class="spec-cell"><span>Daily Rate</span><strong>${formatCHF(vehicle.daily_rate_chf)}</strong></div>
+      <div class="spec-cell"><span>Category</span><strong style="text-transform:capitalize;">${escapeHtml(vehicle.category)}</strong></div>
+      <div class="spec-cell"><span>Transmission</span><strong style="text-transform:capitalize;">${escapeHtml(vehicle.transmission)}</strong></div>
+      <div class="spec-cell"><span>Fuel</span><strong style="text-transform:capitalize;">${escapeHtml(vehicle.fuel_type)}</strong></div>
+      <div class="spec-cell"><span>Seats</span><strong>${vehicle.seats} seats</strong></div>
+      <div class="spec-cell"><span>Rating</span><strong>★ ${Number(vehicle.rating || 5).toFixed(1)} (${reviews.length})</strong></div>
+    `;
+
+    const availBox = document.getElementById("bd-availability-box");
+    const rangesEl = document.getElementById("bd-booked-ranges");
+    if (bookedRanges.length === 0) {
+      if (availBox) availBox.classList.add("hidden");
+    } else {
+      if (availBox) availBox.classList.remove("hidden");
+      rangesEl.innerHTML = bookedRanges
+        .map(
+          (r) =>
+            `<span class="booked-range-chip">${escapeHtml(r.start_date)} → ${escapeHtml(r.end_date)} (${escapeHtml(r.status === "BLOCKED" ? (r.reason || "Blocked") : r.status)})</span>`
+        )
+        .join("");
+    }
+
+    // Pre-fill valid future dates and clear mock payment inputs
+    const today = getTodayIso();
     const startInput = document.getElementById("bd-start-date");
     const endInput = document.getElementById("bd-end-date");
-    startInput.value = state.searchDates.start_date || "2026-12-10";
-    endInput.value = state.searchDates.end_date || "2026-12-12";
+    const defaultStart =
+      state.searchDates.start_date && state.searchDates.start_date >= today
+        ? state.searchDates.start_date
+        : addDaysIso(today, 1);
+    const defaultEnd =
+      state.searchDates.end_date && state.searchDates.end_date > defaultStart
+        ? state.searchDates.end_date
+        : addDaysIso(defaultStart, 2);
+
+    startInput.min = today;
+    startInput.value = defaultStart;
+    endInput.min = addDaysIso(defaultStart, 1);
+    endInput.value = defaultEnd;
+
     const startDateObj = new Date(`${startInput.value}T00:00:00`);
     if (!Number.isNaN(startDateObj.getTime())) {
       state.calendarMonth = new Date(startDateObj.getFullYear(), startDateObj.getMonth(), 1);
@@ -1028,43 +1128,65 @@ function updateBookingLiveCalculation() {
   const vehicle = state.selectedVehicle;
   if (!vehicle) return;
 
-  const startStr = document.getElementById("bd-start-date").value;
-  const endStr = document.getElementById("bd-end-date").value;
+  const today = getTodayIso();
+  const startInput = document.getElementById("bd-start-date");
+  const endInput = document.getElementById("bd-end-date");
+  const startStr = startInput.value;
+  const endStr = endInput.value;
   const formulaEl = document.getElementById("bd-price-formula");
   const subtotalEl = document.getElementById("bd-price-subtotal");
   const totalEl = document.getElementById("bd-price-total");
   const submitBtn = document.getElementById("bd-submit-btn");
+  const nextBtn = document.getElementById("bd-next-step-btn");
+
+  startInput.min = today;
+  endInput.min = addDaysIso(startStr && startStr >= today ? startStr : today, 1);
 
   hideAlert("bd-overlap-warning");
 
-  const days = calcDaysBetween(startStr, endStr);
+  const isPastStart = Boolean(startStr && startStr < today);
+  const days = !isPastStart ? calcDaysBetween(startStr, endStr) : 0;
   const total = days > 0 ? days * Number(vehicle.daily_rate_chf) : 0;
 
-  const nextBtn = document.getElementById("bd-next-step-btn");
   if (!state.user) {
-    submitBtn.textContent = tr("booking.loginCheckout");
-    if (nextBtn) nextBtn.textContent = tr("booking.loginToContinue");
+    submitBtn.textContent = "Log in to Checkout & Pay";
+    if (nextBtn) nextBtn.textContent = "Log in to Continue →";
   } else if (days > 0) {
-    submitBtn.textContent = tr("booking.payAndReserve", { total: formatCHF(total) });
-    if (nextBtn) nextBtn.textContent = tr("booking.continueWithTotal", { total: formatCHF(total) });
+    submitBtn.textContent = `Pay ${formatCHF(total)} & Reserve`;
+    if (nextBtn) nextBtn.textContent = `Continue · ${formatCHF(total)} →`;
   } else {
-    submitBtn.textContent = tr("booking.confirmPay");
-    if (nextBtn) nextBtn.textContent = tr("booking.continueCheckout");
+    submitBtn.textContent = "Confirm & Pay";
+    if (nextBtn) nextBtn.textContent = "Continue to Checkout →";
   }
 
-  if (days <= 0) {
-    formulaEl.textContent = tr("booking.invalidDateRange");
+  if (isPastStart) {
+    formulaEl.textContent = tr("booking.pastDateFormula");
     subtotalEl.textContent = "—";
     totalEl.textContent = "CHF 0.00";
+    showAlert("bd-overlap-warning", tr("booking.pastDateError", { today }), "error");
+    if (nextBtn) nextBtn.disabled = true;
     return;
   }
 
-  formulaEl.textContent = `${formatCHF(vehicle.daily_rate_chf)} × ${days} ${dayUnit(days)}`;
+  if (days <= 0) {
+    formulaEl.textContent = "Return date must be after pick-up date (min. 1 day)";
+    subtotalEl.textContent = "—";
+    totalEl.textContent = "CHF 0.00";
+    if (nextBtn) nextBtn.disabled = false;
+    return;
+  }
+
+  if (nextBtn) nextBtn.disabled = false;
+  formulaEl.textContent = `${formatCHF(vehicle.daily_rate_chf)} × ${days} ${days === 1 ? "day" : "days"}`;
   subtotalEl.textContent = formatCHF(total);
   totalEl.textContent = formatCHF(total);
 
   if (state.user && state.user.user_id === vehicle.owner_id) {
-    showAlert("bd-overlap-warning", tr("booking.selfBookingWarn"), "warning");
+    showAlert(
+      "bd-overlap-warning",
+      "Notice (Rule 4): You own this vehicle. Submitting will be rejected with 400 Self-Booking Not Allowed.",
+      "warning"
+    );
     return;
   }
 
@@ -1074,7 +1196,7 @@ function updateBookingLiveCalculation() {
   if (conflict) {
     showAlert(
       "bd-overlap-warning",
-      tr("booking.conflictWarn", { start: conflict.start_date, end: conflict.end_date }),
+      `Date conflict detected with existing booking (${conflict.start_date} to ${conflict.end_date}). Choosing these dates will return 409 Conflict.`,
       "warning"
     );
   }
@@ -1087,7 +1209,7 @@ async function handleBookingSubmit(event) {
   if (!state.user) {
     document.getElementById("booking-dialog").close();
     openAuthDialog("login");
-    showToast(tr("booking.loginRequiredToast"), "info");
+    showToast("Please log in to complete checkout.", "info");
     return;
   }
 
@@ -1096,22 +1218,59 @@ async function handleBookingSubmit(event) {
   const dlSaveProfile = document.getElementById("bd-dl-save-profile").checked;
 
   if (needsLicense && !dlNumber && !state.checkoutLicenseImageData) {
-    showAlert("bd-feedback", tr("booking.dlMissingError"), "error");
+    showAlert(
+      "bd-feedback",
+      "Please provide your driver's license number (or upload a photo) to complete checkout.",
+      "error"
+    );
+    return;
+  }
+
+  const today = getTodayIso();
+  const startDate = document.getElementById("bd-start-date").value;
+  const endDate = document.getElementById("bd-end-date").value;
+  if (!startDate || startDate < today) {
+    showAlert("bd-feedback", tr("booking.pastDateError", { today }), "error");
+    setBookingStep(1);
+    return;
+  }
+  if (calcDaysBetween(startDate, endDate) <= 0) {
+    showAlert("bd-feedback", tr("booking.invalidDateRange"), "error");
+    setBookingStep(1);
+    return;
+  }
+
+  const cardName = document.getElementById("bd-cc-name").value.trim();
+  const cardNumber = document.getElementById("bd-cc-number").value.trim();
+  const cardExpiry = document.getElementById("bd-cc-expiry").value.trim();
+  const cardCvc = document.getElementById("bd-cc-cvc").value.trim();
+
+  if (!cardName) {
+    showAlert("bd-feedback", tr("booking.ccNameRequired"), "error");
+    document.getElementById("bd-cc-name").focus();
+    return;
+  }
+
+  const paymentCheck = validatePaymentFields(cardNumber, cardExpiry, cardCvc);
+  if (!paymentCheck.valid) {
+    showAlert("bd-feedback", paymentCheck.message, "error");
+    const badEl = document.getElementById(paymentCheck.fieldId);
+    if (badEl) badEl.focus();
     return;
   }
 
   const payload = {
     vehicle_id: Number(document.getElementById("bd-vehicle-id").value),
-    start_date: document.getElementById("bd-start-date").value,
-    end_date: document.getElementById("bd-end-date").value,
+    start_date: startDate,
+    end_date: endDate,
     notes: document.getElementById("bd-notes").value.trim() || null,
     drivers_license_number: needsLicense ? dlNumber || null : null,
     drivers_license_image: needsLicense ? state.checkoutLicenseImageData || null : null,
     save_license_to_profile: needsLicense ? dlSaveProfile : false,
-    payment_cardholder: document.getElementById("bd-cc-name").value.trim() || null,
-    payment_card_number: document.getElementById("bd-cc-number").value.trim() || null,
-    payment_expiry: document.getElementById("bd-cc-expiry").value.trim() || null,
-    payment_cvc: document.getElementById("bd-cc-cvc").value.trim() || null,
+    payment_cardholder: cardName,
+    payment_card_number: cardNumber,
+    payment_expiry: cardExpiry,
+    payment_cvc: cardCvc,
   };
 
   try {
@@ -1127,17 +1286,31 @@ async function handleBookingSubmit(event) {
       await loadCurrentUser();
     }
 
-    // Show the dedicated payment success screen
+    // Show the dedicated "Thank you for your payment!" success screen
     document.getElementById("bd-checkout-form-wrap").classList.add("hidden");
     const successEl = document.getElementById("bd-payment-success");
     successEl.classList.remove("hidden");
 
-    renderBookingSuccessSummary(booking);
-    showToast(tr("booking.successToast"), "success");
+    document.getElementById("bd-success-summary").innerHTML = `
+      <div><strong>Booking ID:</strong> #${booking.booking_id} (${escapeHtml(booking.status)})</div>
+      <div><strong>Vehicle:</strong> ${escapeHtml(booking.vehicle_name || `Vehicle #${booking.vehicle_id}`)}</div>
+      <div><strong>Dates:</strong> ${escapeHtml(booking.start_date)} → ${escapeHtml(booking.end_date)} (${booking.rental_days} ${booking.rental_days === 1 ? "day" : "days"})</div>
+      <div><strong>Total Saved:</strong> ${formatCHF(booking.total_price_chf)} · <span class="status-badge status-ACTIVE">${escapeHtml(booking.payment_status)}</span></div>
+      <div><strong>Driver's License:</strong> ${escapeHtml(booking.drivers_license_number || "Photo attached")}</div>
+      <div><strong>Next Step:</strong> Use the 1-on-1 chat to agree on an in-person handover spot with ${escapeHtml(booking.owner_name || "the host")}.</div>
+    `;
+
+    showToast("Thank you for your payment! Booking confirmed in database.", "success");
 
     // Refresh availability ranges inside the modal and main catalog
     state.selectedVehicleRanges = await apiFetch(`/api/v1/vehicles/${payload.vehicle_id}/availability`);
-    renderBookingModalVehicleDetails();
+    const rangesEl = document.getElementById("bd-booked-ranges");
+    rangesEl.innerHTML = state.selectedVehicleRanges
+      .map(
+        (r) =>
+          `<span class="booked-range-chip">${escapeHtml(r.start_date)} → ${escapeHtml(r.end_date)} (${escapeHtml(r.status)})</span>`
+      )
+      .join("");
     await Promise.all([fetchAndRenderVehicles(), refreshRenterBadge()]);
   } catch (err) {
     const statusPrefix = err.status ? `${err.status} ` : "";
@@ -1174,8 +1347,8 @@ async function loadRenterBookingsView() {
     if (filtered.length === 0) {
       listEl.innerHTML = `
         <div class="empty-state" style="grid-column: 1 / -1;">
-          <h3>${escapeHtml(tr("trips.noBookingsTitle"))}</h3>
-          <p>${escapeHtml(state.renterStatusFilter ? tr("trips.noBookingsStatus", { status: trVal("status", state.renterStatusFilter) }) : tr("trips.noBookingsDefault"))}</p>
+          <h3>No bookings found</h3>
+          <p>${state.renterStatusFilter ? `You have no ${state.renterStatusFilter} bookings.` : "Browse available cars in Switzerland and request your first trip."}</p>
         </div>
       `;
       return;
@@ -1192,62 +1365,59 @@ async function loadRenterBookingsView() {
             : "";
         const refundNote =
           b.status === "CANCELLED" && b.cancellation_policy_applied
-            ? `<div class="muted-note" style="color:var(--brand-dark);">${escapeHtml(tr("trips.refundLabel"))} <strong>${formatCHF(b.refund_amount_chf)}</strong> — ${escapeHtml(b.cancellation_policy_applied)}</div>`
+            ? `<div class="muted-note" style="color:var(--brand-dark);">Refund: <strong>${formatCHF(b.refund_amount_chf)}</strong> — ${escapeHtml(b.cancellation_policy_applied)}</div>`
             : "";
         const handoverLabel =
           b.handover_checkin_confirmed && b.handover_checkout_confirmed
-            ? tr("trips.handoverDone")
+            ? "Handover Done ✓"
             : b.handover_checkin_confirmed
-            ? tr("trips.handoverIn")
-            : tr("trips.handoverProtocol");
+              ? "Handover (In ✓)"
+              : "Handover Protocol";
         return `
           <article class="booking-card">
             <div class="booking-card-top">
               <div>
                 <h3>${escapeHtml(b.vehicle_name || `Vehicle #${b.vehicle_id}`)}</h3>
-                <span class="muted-note">${escapeHtml(tr("trips.bookingNumber", { id: b.booking_id }))} · ${escapeHtml(b.vehicle_location || "Switzerland")}</span>
+                <span class="muted-note">Booking #${b.booking_id} · ${escapeHtml(b.vehicle_location || "Switzerland")}</span>
               </div>
-              <span class="status-badge status-${escapeHtml(b.status)}">${escapeHtml(trVal("status", b.status))}</span>
+              <span class="status-badge status-${escapeHtml(b.status)}">${escapeHtml(b.status)}</span>
             </div>
             <div class="booking-meta-grid">
-              <div><strong>${escapeHtml(tr("trips.pickupLabel"))}</strong><br/>${escapeHtml(b.start_date)}</div>
-              <div><strong>${escapeHtml(tr("trips.returnLabel"))}</strong><br/>${escapeHtml(b.end_date)}</div>
-              <div><strong>${escapeHtml(tr("trips.durationLabel"))}</strong><br/>${b.rental_days} ${escapeHtml(dayUnit(b.rental_days))}</div>
+              <div><strong>Pick-up:</strong><br/>${escapeHtml(b.start_date)}</div>
+              <div><strong>Return:</strong><br/>${escapeHtml(b.end_date)}</div>
+              <div><strong>Duration:</strong><br/>${b.rental_days} ${b.rental_days === 1 ? "day" : "days"}</div>
               <div>
-                <strong>${escapeHtml(tr("trips.totalPriceLabel"))}</strong><br/>
+                <strong>Total Price:</strong><br/>
                 <strong>${formatCHF(b.total_price_chf)}</strong>
-                <span class="muted-note">(${escapeHtml(trVal("payment", b.payment_status || "PAID"))})</span>
+                <span class="muted-note">(${escapeHtml(b.payment_status || "PAID")})</span>
               </div>
             </div>
             ${b.notes ? `<p class="booking-notes">"${escapeHtml(b.notes)}"</p>` : ""}
             ${refundNote}
             <div class="muted-note">
-              ${escapeHtml(tr("trips.hostLabel"))} <strong>${escapeHtml(b.owner_name || `User #${b.owner_id}`)}</strong>
-              ${b.drivers_license_number ? ` · ${escapeHtml(tr("trips.licenseLabel"))} ${escapeHtml(b.drivers_license_number)}` : ""}
+              Host: <strong>${escapeHtml(b.owner_name || `User #${b.owner_id}`)}</strong>
+              ${b.drivers_license_number ? ` · License: ${escapeHtml(b.drivers_license_number)}` : ""}
             </div>
             <div class="booking-card-footer">
               <div class="booking-card-actions">
                 <button class="btn btn-outline btn-sm" data-open-chat="${b.booking_id}">
-                  ${escapeHtml(tr("trips.chat"))}${b.messages_count ? ` (${b.messages_count})` : ""}${unreadPill}
+                  Chat${b.messages_count ? ` (${b.messages_count})` : ""}${unreadPill}
                 </button>
-                ${
-                  canHandover
-                    ? `<button class="btn btn-outline btn-sm" data-open-handover="${b.booking_id}">${escapeHtml(handoverLabel)}</button>`
-                    : ""
-                }
-                ${
-                  canReview
-                    ? `<button class="btn btn-primary btn-sm" data-open-review="${b.booking_id}">${escapeHtml(tr("trips.leaveReview"))}</button>`
-                    : b.has_review
-                    ? `<span class="status-badge status-ACTIVE">${escapeHtml(tr("trips.reviewed"))}</span>`
-                    : ""
-                }
+                ${canHandover
+            ? `<button class="btn btn-outline btn-sm" data-open-handover="${b.booking_id}">${handoverLabel}</button>`
+            : ""
+          }
+                ${canReview
+            ? `<button class="btn btn-primary btn-sm" data-open-review="${b.booking_id}">★ Leave Review</button>`
+            : b.has_review
+              ? `<span class="status-badge status-ACTIVE">Reviewed ✓</span>`
+              : ""
+          }
               </div>
-              ${
-                canCancel
-                  ? `<button class="btn btn-danger-outline btn-sm" data-cancel-booking="${b.booking_id}">${escapeHtml(tr("trips.cancel"))}</button>`
-                  : `<span class="muted-note">${escapeHtml(tr("trips.finalized"))}</span>`
-              }
+              ${canCancel
+            ? `<button class="btn btn-danger-outline btn-sm" data-cancel-booking="${b.booking_id}">Cancel</button>`
+            : `<span class="muted-note">Finalized</span>`
+          }
             </div>
           </article>
         `;
@@ -1275,7 +1445,7 @@ async function loadRenterBookingsView() {
     listEl.querySelectorAll("[data-cancel-booking]").forEach((btn) => {
       btn.addEventListener("click", async () => {
         const bookingId = Number(btn.dataset.cancelBooking);
-        const msg = tr("trips.cancelConfirm", { id: bookingId });
+        const msg = `Cancel booking #${bookingId}?\n\nCancellation Policy:\n• > 24h before pick-up: 100% Free Refund\n• < 24h before pick-up: 50% Partial Refund`;
         if (!window.confirm(msg)) return;
         try {
           const updated = await apiFetch(`/api/v1/bookings/${bookingId}`, {
@@ -1284,8 +1454,8 @@ async function loadRenterBookingsView() {
           });
           showToast(
             updated.cancellation_policy_applied
-              ? tr("trips.cancelledPolicyToast", { id: bookingId, policy: updated.cancellation_policy_applied })
-              : tr("trips.cancelledToast", { id: bookingId }),
+              ? `Booking #${bookingId} cancelled. ${updated.cancellation_policy_applied}`
+              : `Booking #${bookingId} cancelled.`,
             "success"
           );
           await Promise.all([loadRenterBookingsView(), refreshRenterBadge(), loadNotifications()]);
@@ -1308,24 +1478,24 @@ function renderRenterKPIs(bookings) {
 
   document.getElementById("renter-kpis").innerHTML = `
     <div class="kpi-card">
-      <div class="kpi-label">${escapeHtml(tr("trips.kpiTotal"))}</div>
+      <div class="kpi-label">Total Trips</div>
       <div class="kpi-value">${bookings.length}</div>
-      <div class="kpi-sub">${escapeHtml(tr("trips.kpiTotalSub"))}</div>
+      <div class="kpi-sub">All reservations</div>
     </div>
     <div class="kpi-card">
-      <div class="kpi-label">${escapeHtml(tr("trips.kpiPending"))}</div>
+      <div class="kpi-label">Pending Approval</div>
       <div class="kpi-value">${pending}</div>
-      <div class="kpi-sub">${escapeHtml(tr("trips.kpiPendingSub"))}</div>
+      <div class="kpi-sub">Awaiting host review</div>
     </div>
     <div class="kpi-card">
-      <div class="kpi-label">${escapeHtml(tr("trips.kpiConfirmed"))}</div>
+      <div class="kpi-label">Confirmed Trips</div>
       <div class="kpi-value">${confirmed}</div>
-      <div class="kpi-sub">${escapeHtml(tr("trips.kpiConfirmedSub"))}</div>
+      <div class="kpi-sub">Ready for in-person handover</div>
     </div>
     <div class="kpi-card">
-      <div class="kpi-label">${escapeHtml(tr("trips.kpiVolume"))}</div>
+      <div class="kpi-label">Active Trip Volume</div>
       <div class="kpi-value">${formatCHF(totalSpent)}</div>
-      <div class="kpi-sub">${escapeHtml(tr("trips.kpiVolumeSub"))}</div>
+      <div class="kpi-sub">Excluding cancelled</div>
     </div>
   `;
 }
@@ -1375,24 +1545,24 @@ function renderHostKPIs(fleet, bookings) {
 
   document.getElementById("host-kpis").innerHTML = `
     <div class="kpi-card">
-      <div class="kpi-label">${escapeHtml(tr("host.kpiListed"))}</div>
+      <div class="kpi-label">Listed Vehicles</div>
       <div class="kpi-value">${fleet.length}</div>
-      <div class="kpi-sub">${escapeHtml(tr("host.kpiListedSub", { active: activeCars, inactive: fleet.length - activeCars }))}</div>
+      <div class="kpi-sub">${activeCars} active · ${fleet.length - activeCars} inactive</div>
     </div>
     <div class="kpi-card">
-      <div class="kpi-label">${escapeHtml(tr("host.kpiPending"))}</div>
+      <div class="kpi-label">Pending Requests</div>
       <div class="kpi-value">${pendingReq}</div>
-      <div class="kpi-sub">${escapeHtml(tr("host.kpiPendingSub"))}</div>
+      <div class="kpi-sub">Needs your approval</div>
     </div>
     <div class="kpi-card">
-      <div class="kpi-label">${escapeHtml(tr("host.kpiApproved"))}</div>
+      <div class="kpi-label">Approved &amp; Done</div>
       <div class="kpi-value">${confirmedTrips}</div>
-      <div class="kpi-sub">${escapeHtml(tr("host.kpiApprovedSub"))}</div>
+      <div class="kpi-sub">Confirmed or completed</div>
     </div>
     <div class="kpi-card">
-      <div class="kpi-label">${escapeHtml(tr("host.kpiRevenue"))}</div>
+      <div class="kpi-label">Host Revenue</div>
       <div class="kpi-value">${formatCHF(earnings)}</div>
-      <div class="kpi-sub">${escapeHtml(tr("host.kpiRevenueSub"))}</div>
+      <div class="kpi-sub">Confirmed &amp; completed CHF</div>
     </div>
   `;
 }
@@ -1400,7 +1570,7 @@ function renderHostKPIs(fleet, bookings) {
 function renderHostFleetTable(fleet) {
   const tbody = document.getElementById("host-fleet-tbody");
   if (fleet.length === 0) {
-    tbody.innerHTML = `<tr><td colspan="7" style="text-align:center; padding:24px; color:#64748b;">${escapeHtml(tr("host.noVehicles"))}</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="7" style="text-align:center; padding:24px; color:#64748b;">You have not listed any vehicles yet. Click "+ List New Vehicle" to publish your first car.</td></tr>`;
     return;
   }
 
@@ -1411,24 +1581,24 @@ function renderHostFleetTable(fleet) {
         <td><strong>#${v.vehicle_id}</strong></td>
         <td>
           <strong>${escapeHtml(v.make)} ${escapeHtml(v.model)}</strong><br/>
-          <span class="muted-note">${v.year} · ${escapeHtml(trVal("cat", v.category))}</span>
+          <span class="muted-note">${v.year} · ${escapeHtml(v.category)}</span>
         </td>
         <td>${escapeHtml(v.location)}<br/><span class="muted-note">${escapeHtml(v.license_plate)}</span></td>
-        <td>${escapeHtml(trVal("fuel", v.fuel_type))} · ${escapeHtml(trVal("trans", v.transmission))} · ${escapeHtml(tr("explore.seatsCount", { count: v.seats }))}</td>
+        <td style="text-transform:capitalize;">${escapeHtml(v.fuel_type)} · ${escapeHtml(v.transmission)} · ${v.seats} seats</td>
         <td><strong>${formatCHF(v.daily_rate_chf)}</strong></td>
         <td>
           <span class="status-badge ${v.is_active ? "status-ACTIVE" : "status-INACTIVE"}">
-            ${escapeHtml(trVal("status", v.is_active ? "ACTIVE" : "INACTIVE"))}
+            ${v.is_active ? "ACTIVE" : "INACTIVE"}
           </span>
         </td>
         <td>
           <div class="table-actions">
-            <button class="btn btn-outline btn-sm" data-edit-vehicle="${v.vehicle_id}">${escapeHtml(tr("host.edit"))}</button>
-            <button class="btn btn-outline btn-sm" data-block-vehicle="${v.vehicle_id}">${escapeHtml(tr("host.blockDates"))}</button>
+            <button class="btn btn-outline btn-sm" data-edit-vehicle="${v.vehicle_id}">Edit</button>
+            <button class="btn btn-outline btn-sm" data-block-vehicle="${v.vehicle_id}">Block Dates</button>
             <button class="btn btn-outline btn-sm" data-toggle-vehicle="${v.vehicle_id}" data-next-active="${!v.is_active}">
-              ${escapeHtml(tr(v.is_active ? "host.deactivate" : "host.activate"))}
+              ${v.is_active ? "Deactivate" : "Activate"}
             </button>
-            <button class="btn btn-danger-outline btn-sm" data-delete-vehicle="${v.vehicle_id}">${escapeHtml(tr("host.delete"))}</button>
+            <button class="btn btn-danger-outline btn-sm" data-delete-vehicle="${v.vehicle_id}">Delete</button>
           </div>
         </td>
       </tr>
@@ -1459,7 +1629,7 @@ function renderHostFleetTable(fleet) {
           method: "PUT",
           body: JSON.stringify({ is_active: nextActive }),
         });
-        showToast(tr(nextActive ? "host.vehicleActivated" : "host.vehicleDeactivated", { id }), "success");
+        showToast(`Vehicle #${id} ${nextActive ? "activated" : "deactivated"}.`, "success");
         await loadHostDashboardView();
       } catch (err) {
         showToast(err.message, "error");
@@ -1470,10 +1640,10 @@ function renderHostFleetTable(fleet) {
   tbody.querySelectorAll("[data-delete-vehicle]").forEach((btn) => {
     btn.addEventListener("click", async () => {
       const id = Number(btn.dataset.deleteVehicle);
-      if (!window.confirm(tr("host.deleteConfirm", { id }))) return;
+      if (!window.confirm(`Permanently delete vehicle #${id}?`)) return;
       try {
         await apiFetch(`/api/v1/vehicles/${id}`, { method: "DELETE" });
-        showToast(tr("host.vehicleDeleted", { id }), "success");
+        showToast(`Vehicle #${id} deleted.`, "success");
         await loadHostDashboardView();
       } catch (err) {
         showToast(`${err.status || ""} ${err.message}`, "error");
@@ -1485,7 +1655,7 @@ function renderHostFleetTable(fleet) {
 function renderHostBookingsTable(bookings) {
   const tbody = document.getElementById("host-bookings-tbody");
   if (bookings.length === 0) {
-    tbody.innerHTML = `<tr><td colspan="7" style="text-align:center; padding:24px; color:#64748b;">${escapeHtml(tr("host.noRequests"))}</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="7" style="text-align:center; padding:24px; color:#64748b;">No booking requests for your vehicles yet.</td></tr>`;
     return;
   }
 
@@ -1497,26 +1667,26 @@ function renderHostBookingsTable(bookings) {
           ? ` <span class="unread-chat-pill">${b.unread_messages_count}</span>`
           : "";
       actions.push(
-        `<button class="btn btn-outline btn-sm" data-host-chat="${b.booking_id}">${escapeHtml(tr("trips.chat"))}${b.messages_count ? ` (${b.messages_count})` : ""}${unreadPill}</button>`
+        `<button class="btn btn-outline btn-sm" data-host-chat="${b.booking_id}">Chat${b.messages_count ? ` (${b.messages_count})` : ""}${unreadPill}</button>`
       );
       if (b.status !== "CANCELLED") {
         actions.push(
-          `<button class="btn btn-outline btn-sm" data-host-handover="${b.booking_id}">${escapeHtml(tr("host.handover"))}</button>`
+          `<button class="btn btn-outline btn-sm" data-host-handover="${b.booking_id}">Handover</button>`
         );
       }
       if (b.status === "PENDING") {
         actions.push(
-          `<button class="btn btn-success btn-sm" data-host-status="CONFIRMED" data-booking-id="${b.booking_id}">${escapeHtml(tr("host.approve"))}</button>`
+          `<button class="btn btn-success btn-sm" data-host-status="CONFIRMED" data-booking-id="${b.booking_id}">Approve</button>`
         );
         actions.push(
-          `<button class="btn btn-danger-outline btn-sm" data-host-status="CANCELLED" data-booking-id="${b.booking_id}">${escapeHtml(tr("host.decline"))}</button>`
+          `<button class="btn btn-danger-outline btn-sm" data-host-status="CANCELLED" data-booking-id="${b.booking_id}">Decline</button>`
         );
       } else if (b.status === "CONFIRMED") {
         actions.push(
-          `<button class="btn btn-primary btn-sm" data-host-status="COMPLETED" data-booking-id="${b.booking_id}">${escapeHtml(tr("host.complete"))}</button>`
+          `<button class="btn btn-primary btn-sm" data-host-status="COMPLETED" data-booking-id="${b.booking_id}">Complete</button>`
         );
         actions.push(
-          `<button class="btn btn-danger-outline btn-sm" data-host-status="CANCELLED" data-booking-id="${b.booking_id}">${escapeHtml(tr("trips.cancel"))}</button>`
+          `<button class="btn btn-danger-outline btn-sm" data-host-status="CANCELLED" data-booking-id="${b.booking_id}">Cancel</button>`
         );
       }
 
@@ -1526,14 +1696,14 @@ function renderHostBookingsTable(bookings) {
           <td>${escapeHtml(b.vehicle_name || `Vehicle #${b.vehicle_id}`)}</td>
           <td>
             <strong>${escapeHtml(b.renter_name || `User #${b.renter_id}`)}</strong><br/>
-            <span class="muted-note">${escapeHtml(tr("trips.licenseLabel"))} ${escapeHtml(b.drivers_license_number || (b.drivers_license_image ? tr("host.photoUploaded") : tr("host.none")))}</span>
+            <span class="muted-note">License: ${escapeHtml(b.drivers_license_number || (b.drivers_license_image ? "Photo uploaded" : "None"))}</span>
           </td>
-          <td>${escapeHtml(b.start_date)} → ${escapeHtml(b.end_date)}<br/><span class="muted-note">${b.rental_days} ${escapeHtml(dayUnit(b.rental_days))}</span></td>
+          <td>${escapeHtml(b.start_date)} → ${escapeHtml(b.end_date)}<br/><span class="muted-note">${b.rental_days} days</span></td>
           <td>
             <strong>${formatCHF(b.total_price_chf)}</strong><br/>
-            <span class="muted-note">${escapeHtml(trVal("payment", b.payment_status || "PAID"))}</span>
+            <span class="muted-note">${escapeHtml(b.payment_status || "PAID")}</span>
           </td>
-          <td><span class="status-badge status-${escapeHtml(b.status)}">${escapeHtml(trVal("status", b.status))}</span></td>
+          <td><span class="status-badge status-${escapeHtml(b.status)}">${escapeHtml(b.status)}</span></td>
           <td><div class="table-actions">${actions.join("")}</div></td>
         </tr>
       `;
@@ -1560,7 +1730,7 @@ function renderHostBookingsTable(bookings) {
           method: "PATCH",
           body: JSON.stringify({ status: nextStatus }),
         });
-        showToast(tr("host.bookingMarked", { id: bookingId, status: trVal("status", nextStatus) }), "success");
+        showToast(`Booking #${bookingId} marked as ${nextStatus}.`, "success");
         await loadHostDashboardView();
       } catch (err) {
         showToast(err.message, "error");
@@ -1573,28 +1743,6 @@ function renderHostBookingsTable(bookings) {
 // 1-on-1 Booking Chat <dialog> (No Push Notifications)
 // ---------------------------------------------------------------------------
 
-function renderChatHeader(booking) {
-  if (!booking || !state.user) return;
-  document.getElementById("chat-title").textContent = tr("chat.titleBooking", {
-    id: booking.booking_id,
-    vehicle: booking.vehicle_name || `Vehicle #${booking.vehicle_id}`,
-  });
-
-  const isRenter = state.user.user_id === booking.renter_id;
-  const otherParty = isRenter
-    ? `${tr("party.Host")}: ${booking.owner_name || `User #${booking.owner_id}`}`
-    : `${tr("party.Renter")}: ${booking.renter_name || `User #${booking.renter_id}`}`;
-  document.getElementById("chat-subtitle").textContent =
-    `${booking.start_date} → ${booking.end_date} · ${trVal("status", booking.status)} · ${otherParty}`;
-
-  const input = document.getElementById("chat-input");
-  const sendBtn = document.getElementById("chat-send-btn");
-  const isClosed = booking.status === "CANCELLED";
-  input.disabled = isClosed;
-  sendBtn.disabled = isClosed;
-  input.placeholder = isClosed ? tr("chat.placeholderClosed") : tr("chat.placeholder");
-}
-
 async function openChatDialog(booking) {
   if (!state.user) {
     openAuthDialog("login");
@@ -1602,7 +1750,24 @@ async function openChatDialog(booking) {
   }
   state.activeChatBooking = booking;
   document.getElementById("chat-booking-id").value = booking.booking_id;
-  renderChatHeader(booking);
+  document.getElementById("chat-title").textContent =
+    `Chat — Booking #${booking.booking_id} (${booking.vehicle_name || `Vehicle #${booking.vehicle_id}`})`;
+
+  const isRenter = state.user.user_id === booking.renter_id;
+  const otherParty = isRenter
+    ? `Host: ${booking.owner_name || `User #${booking.owner_id}`}`
+    : `Renter: ${booking.renter_name || `User #${booking.renter_id}`}`;
+  document.getElementById("chat-subtitle").textContent =
+    `${booking.start_date} → ${booking.end_date} · ${booking.status} · ${otherParty}`;
+
+  const input = document.getElementById("chat-input");
+  const sendBtn = document.getElementById("chat-send-btn");
+  const isClosed = booking.status === "CANCELLED";
+  input.disabled = isClosed;
+  sendBtn.disabled = isClosed;
+  input.placeholder = isClosed
+    ? "This booking is cancelled — chat is read-only."
+    : "Write a message to discuss handover time & location...";
 
   hideAlert("chat-feedback");
   await loadChatMessages(booking.booking_id);
@@ -1614,7 +1779,7 @@ async function loadChatMessages(bookingId) {
   try {
     const messages = await apiFetch(`/api/v1/bookings/${bookingId}/messages`);
     if (messages.length === 0) {
-      listEl.innerHTML = `<div class="chat-empty">${escapeHtml(tr("chat.empty"))}</div>`;
+      listEl.innerHTML = `<div class="chat-empty">No messages yet. Say hello to coordinate your in-person handover!</div>`;
       return;
     }
 
@@ -1624,7 +1789,7 @@ async function loadChatMessages(bookingId) {
         return `
           <div class="chat-bubble ${isMine ? "chat-bubble-mine" : "chat-bubble-other"}">
             <div class="chat-bubble-meta">
-              <strong>${escapeHtml(m.sender_name || `User #${m.sender_id}`)} (${escapeHtml(trVal("party", m.sender_party || ""))})</strong>
+              <strong>${escapeHtml(m.sender_name || `User #${m.sender_id}`)} (${escapeHtml(m.sender_party || "")})</strong>
               <span>${escapeHtml(formatTimestamp(m.created_at))}</span>
             </div>
             <div>${escapeHtml(m.content)}</div>
@@ -1680,6 +1845,10 @@ async function openHandoverDialog(bookingId) {
     const data = await apiFetch(`/api/v1/bookings/${bookingId}/handover`);
     state.activeHandover = data;
     document.getElementById("ho-booking-id").value = data.booking_id;
+    document.getElementById("ho-title").textContent =
+      `Handover Protocol — Booking #${data.booking_id}`;
+    document.getElementById("ho-subtitle").textContent =
+      `${data.vehicle_name || "Vehicle"} · Renter: ${data.renter_name || `#${data.renter_id}`} · Host: ${data.owner_name || `#${data.owner_id}`}`;
 
     renderHandoverPhase();
     document.getElementById("handover-dialog").showModal();
@@ -1692,13 +1861,6 @@ function renderHandoverPhase() {
   const data = state.activeHandover;
   if (!data || !state.user) return;
 
-  document.getElementById("ho-title").textContent = tr("handover.titleBooking", { id: data.booking_id });
-  document.getElementById("ho-subtitle").textContent = tr("handover.subtitle", {
-    vehicle: data.vehicle_name || tr("host.colVehicle"),
-    renter: data.renter_name || `#${data.renter_id}`,
-    host: data.owner_name || `#${data.owner_id}`,
-  });
-
   const phaseKey = state.activeHandoverPhase === "CHECK_OUT" ? "check_out" : "check_in";
   const proto = data[phaseKey];
 
@@ -1707,15 +1869,15 @@ function renderHandoverPhase() {
   const checkOutBtn = document.getElementById("ho-tab-checkout");
   checkInBtn.classList.toggle("active", state.activeHandoverPhase === "CHECK_IN");
   checkOutBtn.classList.toggle("active", state.activeHandoverPhase === "CHECK_OUT");
-  checkInBtn.textContent = `${tr("handover.tabCheckin")}${data.check_in.both_confirmed ? " ✓" : ""}`;
-  checkOutBtn.textContent = `${tr("handover.tabCheckout")}${data.check_out.both_confirmed ? " ✓" : ""}`;
+  checkInBtn.textContent = `Check-in (Pick-up)${data.check_in.both_confirmed ? " ✓" : ""}`;
+  checkOutBtn.textContent = `Check-out (Return)${data.check_out.both_confirmed ? " ✓" : ""}`;
 
   // Renter license info & host manual check
   const licenseTextEl = document.getElementById("ho-renter-license-text");
   const licenseImgEl = document.getElementById("ho-renter-license-img");
   licenseTextEl.textContent =
     data.renter_drivers_license_number ||
-    (data.renter_drivers_license_image ? tr("handover.photoProvided") : tr("handover.notOnFile"));
+    (data.renter_drivers_license_image ? "Photo provided (see thumbnail)" : "Not on file — inspect physical card in person");
   if (data.renter_drivers_license_image) {
     licenseImgEl.src = data.renter_drivers_license_image;
     licenseImgEl.classList.remove("hidden");
@@ -1734,12 +1896,12 @@ function renderHandoverPhase() {
   const statusEl = document.getElementById("ho-confirm-status");
   statusEl.innerHTML = `
     <div class="handover-confirm-pill ${proto.renter_confirmed ? "confirmed" : ""}">
-      <span><strong>${escapeHtml(tr("party.Renter"))} (${escapeHtml(data.renter_name || tr("party.Renter"))}):</strong></span>
-      <span>${proto.renter_confirmed ? escapeHtml(tr("handover.confirmed", { time: formatTimestamp(proto.renter_confirmed_at) })) : escapeHtml(tr("handover.pending"))}</span>
+      <span><strong>Renter (${escapeHtml(data.renter_name || "Renter")}):</strong></span>
+      <span>${proto.renter_confirmed ? `✓ Confirmed (${escapeHtml(formatTimestamp(proto.renter_confirmed_at))})` : "Pending"}</span>
     </div>
     <div class="handover-confirm-pill ${proto.host_confirmed ? "confirmed" : ""}">
-      <span><strong>${escapeHtml(tr("party.Host"))} (${escapeHtml(data.owner_name || tr("party.Host"))}):</strong></span>
-      <span>${proto.host_confirmed ? escapeHtml(tr("handover.confirmed", { time: formatTimestamp(proto.host_confirmed_at) })) : escapeHtml(tr("handover.pending"))}</span>
+      <span><strong>Host (${escapeHtml(data.owner_name || "Host")}):</strong></span>
+      <span>${proto.host_confirmed ? `✓ Confirmed (${escapeHtml(formatTimestamp(proto.host_confirmed_at))})` : "Pending"}</span>
     </div>
   `;
 
@@ -1753,7 +1915,7 @@ function renderHandoverPhase() {
   const photosGrid = document.getElementById("ho-photos-grid");
   const allPhotos = proto.photos || [];
   if (allPhotos.length === 0) {
-    photosGrid.innerHTML = `<p class="muted-note" style="grid-column:1 / -1; margin:0;">${escapeHtml(tr("handover.noPhotos"))}</p>`;
+    photosGrid.innerHTML = `<p class="muted-note" style="grid-column:1 / -1; margin:0;">No photos uploaded for this phase yet. Both renter and host can upload condition &amp; odometer photos above.</p>`;
   } else {
     photosGrid.innerHTML = allPhotos
       .map(
@@ -1762,7 +1924,7 @@ function renderHandoverPhase() {
           <img src="${escapeHtml(p.image_data)}" alt="${escapeHtml(p.label)}" />
           <div class="handover-photo-meta">
             <strong>${escapeHtml(p.label)}</strong>
-            ${escapeHtml(p.uploaded_by_name)} (${escapeHtml(trVal("party", p.uploaded_by_party))})
+            ${escapeHtml(p.uploaded_by_name)} (${escapeHtml(p.uploaded_by_party)})
           </div>
         </div>
       `
@@ -1773,10 +1935,10 @@ function renderHandoverPhase() {
   // Confirm button text
   const confirmBtn = document.getElementById("btn-ho-confirm");
   const mySideConfirmed = (isRenter && proto.renter_confirmed) || (isHostOrAdmin && proto.host_confirmed);
-  const phaseLabel = tr(state.activeHandoverPhase === "CHECK_IN" ? "handover.phaseCheckin" : "handover.phaseCheckout");
+  const phaseLabel = state.activeHandoverPhase === "CHECK_IN" ? "Check-in" : "Check-out";
   confirmBtn.textContent = mySideConfirmed
-    ? tr("handover.confirmedByYou", { phase: phaseLabel })
-    : tr("handover.confirmPhaseBtn", { phase: phaseLabel });
+    ? `${phaseLabel} Confirmed by You ✓`
+    : `Confirm ${phaseLabel} Handover`;
 }
 
 async function submitHandoverUpdate({ confirm = false, newPhotos = [] } = {}) {
@@ -1809,20 +1971,19 @@ async function submitHandoverUpdate({ confirm = false, newPhotos = [] } = {}) {
     state.activeHandover[phaseKey] = updatedProto;
     renderHandoverPhase();
 
-    const phaseLabel = tr(phase === "CHECK_IN" ? "handover.phaseCheckin" : "handover.phaseCheckout");
     if (confirm) {
       showAlert(
         "ho-feedback",
         updatedProto.both_confirmed
-          ? tr("handover.bothConfirmedAlert", { phase: phaseLabel })
-          : tr("handover.yourConfirmAlert", { phase: phaseLabel }),
+          ? `${phase === "CHECK_IN" ? "Check-in" : "Check-out"} handover confirmed by BOTH parties!`
+          : `Your ${phase === "CHECK_IN" ? "check-in" : "check-out"} handover confirmation has been saved. Waiting for the other party to confirm.`,
         "success"
       );
-      showToast(tr("handover.confirmedToast"), "success");
+      showToast("Handover confirmed!", "success");
     } else if (newPhotos.length > 0) {
-      showAlert("ho-feedback", tr("handover.photoSavedAlert"), "success");
+      showAlert("ho-feedback", "Photo uploaded and saved to the handover protocol.", "success");
     } else {
-      showAlert("ho-feedback", tr("handover.draftSavedAlert"), "success");
+      showAlert("ho-feedback", "Handover protocol draft saved.", "success");
     }
 
     if (state.activeView === "bookings") {
@@ -1839,12 +2000,12 @@ async function handleHandoverPhotoUpload() {
   const fileInput = document.getElementById("ho-photo-file");
   const file = fileInput.files && fileInput.files[0];
   if (!file) {
-    showAlert("ho-feedback", tr("handover.chooseFileWarn"), "warning");
+    showAlert("ho-feedback", "Please choose an image file before clicking Upload Photo.", "warning");
     return;
   }
   const label =
     document.getElementById("ho-photo-label").value.trim() ||
-    tr(state.activeHandoverPhase === "CHECK_IN" ? "handover.defaultPhotoCheckin" : "handover.defaultPhotoCheckout");
+    (state.activeHandoverPhase === "CHECK_IN" ? "Check-in condition / mileage" : "Check-out condition / mileage");
   try {
     const dataUrl = await readImageFileAsDataUrl(file, 900);
     await submitHandoverUpdate({
@@ -1863,10 +2024,9 @@ async function handleHandoverPhotoUpload() {
 function openVehicleDialog(vehicle = null) {
   const dialog = document.getElementById("vehicle-dialog");
   hideAlert("vd-feedback");
-  state.editingVehicle = vehicle;
 
   if (vehicle) {
-    document.getElementById("vd-title").textContent = tr("vehicle.editTitle", { id: vehicle.vehicle_id });
+    document.getElementById("vd-title").textContent = `Edit Vehicle #${vehicle.vehicle_id}`;
     document.getElementById("vd-vehicle-id").value = vehicle.vehicle_id;
     document.getElementById("vd-make").value = vehicle.make;
     document.getElementById("vd-model").value = vehicle.model;
@@ -1884,14 +2044,14 @@ function openVehicleDialog(vehicle = null) {
     document.getElementById("vd-rate").value = vehicle.daily_rate_chf;
     document.getElementById("vd-description").value = vehicle.description || "";
     document.getElementById("vd-active").checked = Boolean(vehicle.is_active);
-    document.getElementById("vd-submit-btn").textContent = tr("vehicle.updateBtn");
+    document.getElementById("vd-submit-btn").textContent = "Update Vehicle";
     state.vehicleFormPhotos = Array.isArray(vehicle.photos)
       ? [...vehicle.photos]
       : vehicle.image_url
-      ? [vehicle.image_url]
-      : [];
+        ? [vehicle.image_url]
+        : [];
   } else {
-    document.getElementById("vd-title").textContent = tr("vehicle.listNewTitle");
+    document.getElementById("vd-title").textContent = "List a New Vehicle";
     document.getElementById("vehicle-form").reset();
     document.getElementById("vd-vehicle-id").value = "";
     document.getElementById("vd-year").value = 2024;
@@ -1899,7 +2059,7 @@ function openVehicleDialog(vehicle = null) {
     document.getElementById("vd-latitude").value = 47.5596;
     document.getElementById("vd-longitude").value = 7.5886;
     document.getElementById("vd-active").checked = true;
-    document.getElementById("vd-submit-btn").textContent = tr("vehicle.publishBtn");
+    document.getElementById("vd-submit-btn").textContent = "Publish Listing";
     state.vehicleFormPhotos = [];
   }
   const photosInput = document.getElementById("vd-photos-file");
@@ -1945,13 +2105,13 @@ async function handleVehicleFormSubmit(event) {
         method: "PUT",
         body: JSON.stringify(payload),
       });
-      showToast(tr("vehicle.updatedToast", { id: vehicleId }), "success");
+      showToast(`Vehicle #${vehicleId} updated.`, "success");
     } else {
       const created = await apiFetch("/api/v1/vehicles", {
         method: "POST",
         body: JSON.stringify(payload),
       });
-      showToast(tr("vehicle.publishedToast", { id: created.vehicle_id }), "success");
+      showToast(`Vehicle #${created.vehicle_id} published!`, "success");
     }
     document.getElementById("vehicle-dialog").close();
     await loadHostDashboardView();
@@ -2008,24 +2168,24 @@ function renderAdminKPIs(stats) {
   const byStatus = stats.bookings_by_status || {};
   document.getElementById("admin-kpis").innerHTML = `
     <div class="kpi-card">
-      <div class="kpi-label">${escapeHtml(tr("admin.kpiUsers"))}</div>
+      <div class="kpi-label">Platform Users</div>
       <div class="kpi-value">${stats.total_users}</div>
-      <div class="kpi-sub">${escapeHtml(tr("admin.kpiUsersSub", { active: stats.active_users, members: byRole.user || 0, admins: byRole.admin || 0 }))}</div>
+      <div class="kpi-sub">${stats.active_users} active · ${byRole.user || 0} members, ${byRole.admin || 0} admins</div>
     </div>
     <div class="kpi-card">
-      <div class="kpi-label">${escapeHtml(tr("admin.kpiVehicles"))}</div>
+      <div class="kpi-label">Vehicles</div>
       <div class="kpi-value">${stats.total_vehicles}</div>
-      <div class="kpi-sub">${escapeHtml(tr("host.kpiListedSub", { active: stats.active_vehicles, inactive: stats.inactive_vehicles }))}</div>
+      <div class="kpi-sub">${stats.active_vehicles} active · ${stats.inactive_vehicles} inactive</div>
     </div>
     <div class="kpi-card">
-      <div class="kpi-label">${escapeHtml(tr("admin.kpiBookings"))}</div>
+      <div class="kpi-label">Bookings</div>
       <div class="kpi-value">${stats.total_bookings}</div>
-      <div class="kpi-sub">${escapeHtml(tr("admin.kpiBookingsSub", { pending: byStatus.PENDING || 0, confirmed: byStatus.CONFIRMED || 0, done: byStatus.COMPLETED || 0 }))}</div>
+      <div class="kpi-sub">${byStatus.PENDING || 0} pending · ${byStatus.CONFIRMED || 0} confirmed · ${byStatus.COMPLETED || 0} done</div>
     </div>
     <div class="kpi-card">
-      <div class="kpi-label">${escapeHtml(tr("admin.kpiVolume"))}</div>
+      <div class="kpi-label">Total CHF Volume</div>
       <div class="kpi-value">${formatCHF(stats.total_volume_chf)}</div>
-      <div class="kpi-sub">${escapeHtml(tr("admin.kpiVolumeSub", { revenue: formatCHF(stats.confirmed_revenue_chf) }))}</div>
+      <div class="kpi-sub">Confirmed revenue: ${formatCHF(stats.confirmed_revenue_chf)}</div>
     </div>
   `;
 }
@@ -2039,26 +2199,25 @@ function renderAdminUsersTable(users) {
         <tr>
           <td><strong>#${u.user_id}</strong></td>
           <td>
-            <strong>${escapeHtml(u.name)}</strong> ${isSelf ? `<span class="muted-note">${escapeHtml(tr("admin.you"))}</span>` : ""}<br/>
+            <strong>${escapeHtml(u.name)}</strong> ${isSelf ? '<span class="muted-note">(You)</span>' : ""}<br/>
             <span class="muted-note">${escapeHtml(u.email)}</span>
           </td>
           <td>
             <select class="inline-role-select" data-admin-user-role="${u.user_id}" ${isSelf ? "disabled" : ""}>
-              <option value="user" ${u.role === "user" ? "selected" : ""}>${escapeHtml(tr("admin.roleUserUnified"))}</option>
-              <option value="admin" ${u.role === "admin" ? "selected" : ""}>${escapeHtml(tr("admin.roleAdminOption"))}</option>
+              <option value="user" ${u.role === "user" ? "selected" : ""}>user (unified)</option>
+              <option value="admin" ${u.role === "admin" ? "selected" : ""}>admin</option>
             </select>
           </td>
           <td>
-            ${
-              u.has_drivers_license
-                ? `<span class="status-badge status-ACTIVE">${escapeHtml(u.drivers_license_number || tr("admin.photo"))}</span>`
-                : `<span class="muted-note">${escapeHtml(tr("admin.notUploaded"))}</span>`
-            }
+            ${u.has_drivers_license
+          ? `<span class="status-badge status-ACTIVE">${escapeHtml(u.drivers_license_number || "Photo")}</span>`
+          : `<span class="muted-note">Not uploaded</span>`
+        }
           </td>
-          <td>${escapeHtml(tr("admin.activityStats", { cars: u.vehicles_count, bookings: u.bookings_count }))}</td>
+          <td>${u.vehicles_count} cars · ${u.bookings_count} bookings</td>
           <td>
             <span class="status-badge ${u.is_active ? "status-ACTIVE" : "status-INACTIVE"}">
-              ${escapeHtml(trVal("status", u.is_active ? "ACTIVE" : "DISABLED"))}
+              ${u.is_active ? "ACTIVE" : "DISABLED"}
             </span>
           </td>
           <td>
@@ -2068,7 +2227,7 @@ function renderAdminUsersTable(users) {
               data-next-active="${!u.is_active}"
               ${isSelf ? "disabled" : ""}
             >
-              ${escapeHtml(tr(u.is_active ? "host.deactivate" : "host.activate"))}
+              ${u.is_active ? "Deactivate" : "Activate"}
             </button>
           </td>
         </tr>
@@ -2084,7 +2243,7 @@ function renderAdminUsersTable(users) {
           method: "PATCH",
           body: JSON.stringify({ role: sel.value }),
         });
-        showToast(tr("admin.userRoleUpdated", { id: userId, role: sel.value }), "success");
+        showToast(`User #${userId} role updated to ${sel.value}.`, "success");
         await loadAdminDashboardView();
       } catch (err) {
         showToast(err.message, "error");
@@ -2102,7 +2261,7 @@ function renderAdminUsersTable(users) {
           method: "PATCH",
           body: JSON.stringify({ is_active: nextActive }),
         });
-        showToast(tr(nextActive ? "admin.userActivated" : "admin.userDeactivated", { id: userId }), "success");
+        showToast(`User #${userId} ${nextActive ? "activated" : "deactivated"}.`, "success");
         await loadAdminDashboardView();
       } catch (err) {
         showToast(err.message, "error");
@@ -2125,15 +2284,15 @@ function renderAdminVehiclesTable(vehicles) {
         <td>${v.active_bookings_count ?? 0}</td>
         <td>
           <span class="status-badge ${v.is_active ? "status-ACTIVE" : "status-INACTIVE"}">
-            ${escapeHtml(trVal("status", v.is_active ? "ACTIVE" : "INACTIVE"))}
+            ${v.is_active ? "ACTIVE" : "INACTIVE"}
           </span>
         </td>
         <td>
           <div class="table-actions">
             <button class="btn btn-outline btn-sm" data-admin-veh-toggle="${v.vehicle_id}" data-next-active="${!v.is_active}">
-              ${escapeHtml(tr(v.is_active ? "host.deactivate" : "host.activate"))}
+              ${v.is_active ? "Deactivate" : "Activate"}
             </button>
-            <button class="btn btn-danger-outline btn-sm" data-admin-veh-delete="${v.vehicle_id}">${escapeHtml(tr("host.delete"))}</button>
+            <button class="btn btn-danger-outline btn-sm" data-admin-veh-delete="${v.vehicle_id}">Delete</button>
           </div>
         </td>
       </tr>
@@ -2150,7 +2309,7 @@ function renderAdminVehiclesTable(vehicles) {
           method: "PATCH",
           body: JSON.stringify({ is_active: nextActive }),
         });
-        showToast(tr(nextActive ? "host.vehicleActivated" : "host.vehicleDeactivated", { id }), "success");
+        showToast(`Vehicle #${id} ${nextActive ? "activated" : "deactivated"}.`, "success");
         await loadAdminDashboardView();
       } catch (err) {
         showToast(err.message, "error");
@@ -2161,10 +2320,10 @@ function renderAdminVehiclesTable(vehicles) {
   tbody.querySelectorAll("[data-admin-veh-delete]").forEach((btn) => {
     btn.addEventListener("click", async () => {
       const id = Number(btn.dataset.adminVehDelete);
-      if (!window.confirm(tr("admin.deleteVehicleConfirm", { id }))) return;
+      if (!window.confirm(`Delete vehicle #${id} from the platform?`)) return;
       try {
         await apiFetch(`/api/v1/admin/vehicles/${id}`, { method: "DELETE" });
-        showToast(tr("host.vehicleDeleted", { id }), "success");
+        showToast(`Vehicle #${id} deleted.`, "success");
         await loadAdminDashboardView();
       } catch (err) {
         showToast(`${err.status || ""} ${err.message}`, "error");
@@ -2176,7 +2335,7 @@ function renderAdminVehiclesTable(vehicles) {
 function renderAdminBookingsTable(bookings) {
   const tbody = document.getElementById("admin-bookings-tbody");
   if (bookings.length === 0) {
-    tbody.innerHTML = `<tr><td colspan="8" style="text-align:center; padding:24px; color:#64748b;">${escapeHtml(tr("admin.noBookingsFilter"))}</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="8" style="text-align:center; padding:24px; color:#64748b;">No bookings match this filter.</td></tr>`;
     return;
   }
 
@@ -2184,11 +2343,11 @@ function renderAdminBookingsTable(bookings) {
     .map((b) => {
       const actions = [];
       if (b.status === "PENDING") {
-        actions.push(`<button class="btn btn-success btn-sm" data-admin-bk="${b.booking_id}" data-status="CONFIRMED">${escapeHtml(tr("admin.confirm"))}</button>`);
-        actions.push(`<button class="btn btn-danger-outline btn-sm" data-admin-bk="${b.booking_id}" data-status="CANCELLED">${escapeHtml(tr("trips.cancel"))}</button>`);
+        actions.push(`<button class="btn btn-success btn-sm" data-admin-bk="${b.booking_id}" data-status="CONFIRMED">Confirm</button>`);
+        actions.push(`<button class="btn btn-danger-outline btn-sm" data-admin-bk="${b.booking_id}" data-status="CANCELLED">Cancel</button>`);
       } else if (b.status === "CONFIRMED") {
-        actions.push(`<button class="btn btn-primary btn-sm" data-admin-bk="${b.booking_id}" data-status="COMPLETED">${escapeHtml(tr("host.complete"))}</button>`);
-        actions.push(`<button class="btn btn-danger-outline btn-sm" data-admin-bk="${b.booking_id}" data-status="CANCELLED">${escapeHtml(tr("trips.cancel"))}</button>`);
+        actions.push(`<button class="btn btn-primary btn-sm" data-admin-bk="${b.booking_id}" data-status="COMPLETED">Complete</button>`);
+        actions.push(`<button class="btn btn-danger-outline btn-sm" data-admin-bk="${b.booking_id}" data-status="CANCELLED">Cancel</button>`);
       }
       return `
         <tr>
@@ -2199,9 +2358,9 @@ function renderAdminBookingsTable(bookings) {
           <td>${escapeHtml(b.start_date)} → ${escapeHtml(b.end_date)} (${b.rental_days}d)</td>
           <td>
             <strong>${formatCHF(b.total_price_chf)}</strong><br/>
-            <span class="muted-note">${escapeHtml(trVal("payment", b.payment_status || "PAID"))}</span>
+            <span class="muted-note">${escapeHtml(b.payment_status || "PAID")}</span>
           </td>
-          <td><span class="status-badge status-${escapeHtml(b.status)}">${escapeHtml(trVal("status", b.status))}</span></td>
+          <td><span class="status-badge status-${escapeHtml(b.status)}">${escapeHtml(b.status)}</span></td>
           <td><div class="table-actions">${actions.join("") || '<span class="muted-note">—</span>'}</div></td>
         </tr>
       `;
@@ -2217,7 +2376,7 @@ function renderAdminBookingsTable(bookings) {
           method: "PATCH",
           body: JSON.stringify({ status: nextStatus }),
         });
-        showToast(tr("admin.bookingUpdated", { id: bookingId, status: trVal("status", nextStatus) }), "success");
+        showToast(`Booking #${bookingId} updated to ${nextStatus}.`, "success");
         await loadAdminDashboardView();
       } catch (err) {
         showToast(err.message, "error");
@@ -2331,7 +2490,7 @@ function bindEvents() {
       updateAuthUI();
       document.getElementById("auth-dialog").close();
       e.target.reset();
-      showToast(tr("auth.welcomeToast", { name: state.user.name }), "success");
+      showToast(`Welcome, ${state.user.name}! You can now rent cars and list your own vehicles.`, "success");
       await refreshCurrentView();
     } catch (err) {
       showAlert("auth-feedback", err.message, "error");
@@ -2426,15 +2585,31 @@ function bindEvents() {
   });
 
   // Hero search form
+  document.getElementById("hero-start-date").addEventListener("change", () => {
+    const today = getTodayIso();
+    const startVal = document.getElementById("hero-start-date").value;
+    const endEl = document.getElementById("hero-end-date");
+    endEl.min = addDaysIso(startVal && startVal >= today ? startVal : today, 1);
+  });
+
   document.getElementById("hero-search-form").addEventListener("submit", async (e) => {
     e.preventDefault();
+    const today = getTodayIso();
     const loc = document.getElementById("hero-location").value.trim();
     const start = document.getElementById("hero-start-date").value;
     const end = document.getElementById("hero-end-date").value;
     const cat = document.getElementById("hero-category").value;
 
+    if (start && start < today) {
+      showToast(tr("err.pickupNotPast", { today }), "error");
+      return;
+    }
+    if (end && end <= today) {
+      showToast(tr("err.returnFuture"), "error");
+      return;
+    }
     if (start && end && end <= start) {
-      showToast(tr("err.returnAfterPickup"), "error");
+      showToast("Return date must be after pick-up date.", "error");
       return;
     }
 
@@ -2491,13 +2666,18 @@ function bindEvents() {
       if (!state.user) {
         document.getElementById("booking-dialog").close();
         openAuthDialog("login");
-        showToast(tr("booking.loginReserveToast"), "info");
+        showToast("Please log in to complete your reservation.", "info");
         return;
       }
+      const today = getTodayIso();
       const startStr = document.getElementById("bd-start-date").value;
       const endStr = document.getElementById("bd-end-date").value;
+      if (!startStr || startStr < today) {
+        showAlert("bd-feedback", tr("booking.pastDateError", { today }), "error");
+        return;
+      }
       if (calcDaysBetween(startStr, endStr) <= 0) {
-        showAlert("bd-feedback", tr("booking.invalidDateRange"), "error");
+        showAlert("bd-feedback", "Return date must be after pick-up date (minimum 1 day).", "error");
         return;
       }
       setBookingStep(2);
@@ -2528,7 +2708,7 @@ function bindEvents() {
     toggleMapBtn.addEventListener("click", () => {
       const split = document.getElementById("explore-split");
       const showingMap = split.classList.toggle("show-mobile-map");
-      toggleMapBtn.textContent = tr(showingMap ? "explore.showList" : "explore.showMap");
+      toggleMapBtn.textContent = showingMap ? "Show List" : "Show Map";
       if (showingMap && state.exploreMap) {
         setTimeout(() => state.exploreMap.invalidateSize(), 120);
       }
@@ -2539,24 +2719,12 @@ function bindEvents() {
   const closeAccountPopover = () => {
     const pop = document.getElementById("account-popover");
     if (pop && typeof pop.hidePopover === "function") {
-      try { pop.hidePopover(); } catch (_e) {}
+      try { pop.hidePopover(); } catch (_e) { }
     }
   };
   document.getElementById("btn-open-profile-chip").addEventListener("click", closeAccountPopover);
   document.getElementById("btn-logout").addEventListener("click", closeAccountPopover);
   document.getElementById("demo-account-select").addEventListener("change", closeAccountPopover);
-
-  // Language switcher buttons (navbar pill + account popover select)
-  document.querySelectorAll("[data-lang-btn]").forEach((btn) => {
-    btn.addEventListener("click", () => handleLanguageChange(btn.dataset.langBtn));
-  });
-  const popLangSelect = document.getElementById("popover-lang-select");
-  if (popLangSelect) {
-    popLangSelect.addEventListener("change", (e) => {
-      handleLanguageChange(e.target.value);
-      closeAccountPopover();
-    });
-  }
 
   // Modern Web Guidance: Light-dismiss fallback for <dialog closedby="any">
   if (!("closedBy" in HTMLDialogElement.prototype)) {
@@ -2594,7 +2762,11 @@ function bindEvents() {
   const calNext = document.getElementById("cal-next-month");
   if (calPrev) {
     calPrev.addEventListener("click", () => {
-      state.calendarMonth = new Date(state.calendarMonth.getFullYear(), state.calendarMonth.getMonth() - 1, 1);
+      const now = new Date();
+      const minMonth = new Date(now.getFullYear(), now.getMonth(), 1);
+      const prevMonth = new Date(state.calendarMonth.getFullYear(), state.calendarMonth.getMonth() - 1, 1);
+      if (prevMonth < minMonth) return;
+      state.calendarMonth = prevMonth;
       renderAvailabilityCalendar();
     });
   }
@@ -2606,6 +2778,15 @@ function bindEvents() {
   }
   document.getElementById("bd-start-date").addEventListener("change", renderAvailabilityCalendar);
   document.getElementById("bd-end-date").addEventListener("change", renderAvailabilityCalendar);
+  const blkStart = document.getElementById("blk-start-date");
+  if (blkStart) {
+    blkStart.addEventListener("change", () => {
+      const today = getTodayIso();
+      const endEl = document.getElementById("blk-end-date");
+      if (endEl) endEl.min = addDaysIso(blkStart.value && blkStart.value >= today ? blkStart.value : today, 1);
+    });
+  }
+  bindPaymentInputFormatters();
 
   // Star rating picker & review form
   document.querySelectorAll("#rv-star-picker .star-btn").forEach((btn) => {
@@ -2633,7 +2814,7 @@ function bindEvents() {
       try {
         await apiFetch("/api/v1/notifications/read-all", { method: "POST" });
         await loadNotifications();
-      } catch (_e) {}
+      } catch (_e) { }
     });
   }
 
@@ -2663,12 +2844,12 @@ function bindEvents() {
   document.getElementById("admin-booking-status-filter").addEventListener("change", loadAdminDashboardView);
   document.getElementById("btn-admin-refresh").addEventListener("click", loadAdminDashboardView);
   document.getElementById("btn-admin-reset").addEventListener("click", async () => {
-    if (!window.confirm(tr("admin.resetConfirm"))) {
+    if (!window.confirm("Reset the SQLite database back to initial demo seed data? Active sessions will be cleared.")) {
       return;
     }
     try {
       await apiFetch("/api/v1/reset", { method: "POST" });
-      showToast(tr("admin.resetToast"), "info");
+      showToast("Database reset! Signing back in as Admin...", "info");
       await loginWithCredentials("admin@easydrive.ch", DEMO_PASSWORDS["admin@easydrive.ch"]);
     } catch (err) {
       showToast(err.message, "error");
@@ -2697,8 +2878,8 @@ function renderModalPhotoCarousel(vehicle) {
   const navHtml =
     photos.length > 1
       ? `
-      <button type="button" class="carousel-btn carousel-prev" id="bd-car-prev" aria-label="${escapeHtml(tr("booking.prevPhoto"))}">&lsaquo;</button>
-      <button type="button" class="carousel-btn carousel-next" id="bd-car-next" aria-label="${escapeHtml(tr("booking.nextPhoto"))}">&rsaquo;</button>
+      <button type="button" class="carousel-btn carousel-prev" id="bd-car-prev" aria-label="Previous photo">&lsaquo;</button>
+      <button type="button" class="carousel-btn carousel-next" id="bd-car-next" aria-label="Next photo">&rsaquo;</button>
       <div class="carousel-dots">
         ${photos.map((_, i) => `<span class="carousel-dot ${i === idx ? "active" : ""}"></span>`).join("")}
       </div>
@@ -2720,7 +2901,7 @@ function renderVehicleFormPhotos() {
   const wrap = document.getElementById("vd-photos-preview");
   if (!wrap) return;
   if (!state.vehicleFormPhotos.length) {
-    wrap.innerHTML = `<span class="muted-note">${escapeHtml(tr("vehicle.noPhotos"))}</span>`;
+    wrap.innerHTML = `<span class="muted-note">No photos uploaded yet (default illustration used if empty).</span>`;
     return;
   }
   wrap.innerHTML = state.vehicleFormPhotos
@@ -2728,7 +2909,7 @@ function renderVehicleFormPhotos() {
       (src, i) => `
       <div class="vd-photo-thumb">
         <img src="${escapeHtml(src)}" alt="Vehicle photo ${i + 1}" />
-        <button type="button" class="vd-photo-remove" data-rm-photo="${i}" aria-label="${escapeHtml(tr("vehicle.removePhotoAria"))}">&times;</button>
+        <button type="button" class="vd-photo-remove" data-rm-photo="${i}" aria-label="Remove photo">&times;</button>
       </div>
     `
     )
@@ -2754,9 +2935,21 @@ function renderAvailabilityCalendar() {
   const label = document.getElementById("cal-month-label");
   if (!grid || !label) return;
 
+  const today = getTodayIso();
+  const now = new Date();
+  const minMonth = new Date(now.getFullYear(), now.getMonth(), 1);
+  if (state.calendarMonth < minMonth) {
+    state.calendarMonth = minMonth;
+  }
+
   const year = state.calendarMonth.getFullYear();
   const month = state.calendarMonth.getMonth();
-  label.textContent = state.calendarMonth.toLocaleDateString(currentLocale(), { month: "long", year: "numeric" });
+  label.textContent = state.calendarMonth.toLocaleDateString(undefined, { month: "long", year: "numeric" });
+
+  const prevBtn = document.getElementById("cal-prev-month");
+  if (prevBtn) {
+    prevBtn.disabled = year < now.getFullYear() || (year === now.getFullYear() && month <= now.getMonth());
+  }
 
   const firstDay = new Date(year, month, 1);
   const daysInMonth = new Date(year, month + 1, 0).getDate();
@@ -2771,31 +2964,40 @@ function renderAvailabilityCalendar() {
   }
   for (let d = 1; d <= daysInMonth; d++) {
     const iso = `${year}-${String(month + 1).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+    const isPast = iso < today;
     const unavailable = isDateUnavailable(iso);
-    const isSelected = iso === startVal || iso === endVal;
-    const isInRange = startVal && endVal && iso > startVal && iso < endVal;
+    const isDisabled = isPast || unavailable;
+    const isSelected = !isPast && (iso === startVal || iso === endVal);
+    const isInRange = !isPast && startVal && endVal && iso > startVal && iso < endVal;
     const cls = [
       "cal-day",
+      isPast ? "is-past" : "",
       unavailable ? "is-unavailable" : "",
       isSelected ? "is-selected" : "",
       isInRange ? "is-in-range" : "",
     ]
       .filter(Boolean)
       .join(" ");
-    html += `<button type="button" class="${cls}" data-cal-date="${iso}" ${unavailable ? "disabled" : ""}>${d}</button>`;
+    const titleAttr = isPast
+      ? `title="${escapeHtml(tr("booking.calPastTitle"))}"`
+      : unavailable
+      ? `title="${escapeHtml(tr("booking.calUnavailable"))}"`
+      : "";
+    html += `<button type="button" class="${cls}" data-cal-date="${iso}" ${titleAttr} ${isDisabled ? "disabled" : ""}>${d}</button>`;
   }
   grid.innerHTML = html;
 
   grid.querySelectorAll("[data-cal-date]").forEach((btn) => {
     btn.addEventListener("click", () => {
       const clicked = btn.dataset.calDate;
+      if (clicked < today) return;
       const startInput = document.getElementById("bd-start-date");
       const endInput = document.getElementById("bd-end-date");
-      if (!startInput.value || (startInput.value && endInput.value && clicked <= startInput.value)) {
+      if (!startInput.value || startInput.value < today || (startInput.value && endInput.value && clicked <= startInput.value)) {
         startInput.value = clicked;
-        const nextDay = new Date(`${clicked}T00:00:00Z`);
-        nextDay.setUTCDate(nextDay.getUTCDate() + 1);
-        endInput.value = nextDay.toISOString().slice(0, 10);
+        const nextDayIso = addDaysIso(clicked, 1);
+        endInput.min = nextDayIso;
+        endInput.value = nextDayIso;
       } else {
         endInput.value = clicked;
       }
@@ -2808,11 +3010,18 @@ function renderAvailabilityCalendar() {
 async function openBlockDatesDialog(vehicle) {
   const dialog = document.getElementById("block-dates-dialog");
   hideAlert("blk-feedback");
-  state.activeBlockVehicle = vehicle;
+  const today = getTodayIso();
+  const defaultStart = addDaysIso(today, 1);
+  const defaultEnd = addDaysIso(today, 3);
+  const startEl = document.getElementById("blk-start-date");
+  const endEl = document.getElementById("blk-end-date");
+
   document.getElementById("blk-vehicle-id").value = vehicle.vehicle_id;
   document.getElementById("blk-subtitle").textContent = `${vehicle.make} ${vehicle.model} (${vehicle.location})`;
-  document.getElementById("blk-start-date").value = "2026-12-20";
-  document.getElementById("blk-end-date").value = "2026-12-22";
+  startEl.min = today;
+  startEl.value = defaultStart;
+  endEl.min = addDaysIso(defaultStart, 1);
+  endEl.value = defaultEnd;
   document.getElementById("blk-reason").value = "";
   await refreshBlockedDatesList(vehicle.vehicle_id);
   dialog.showModal();
@@ -2825,7 +3034,7 @@ async function refreshBlockedDatesList(vehicleId) {
     const ranges = await apiFetch(`/api/v1/vehicles/${vehicleId}/availability`);
     const blocks = ranges.filter((r) => r.status === "BLOCKED");
     if (blocks.length === 0) {
-      listEl.innerHTML = `<p class="muted-note" style="margin:0;">${escapeHtml(tr("block.none"))}</p>`;
+      listEl.innerHTML = `<p class="muted-note" style="margin:0;">No personal dates blocked yet.</p>`;
       return;
     }
     listEl.innerHTML = blocks
@@ -2834,9 +3043,9 @@ async function refreshBlockedDatesList(vehicleId) {
         <div class="blk-row">
           <div>
             <strong>${escapeHtml(b.start_date)} → ${escapeHtml(b.end_date)}</strong>
-            <div class="muted-note">${escapeHtml(b.reason || tr("block.defaultReason"))}</div>
+            <div class="muted-note">${escapeHtml(b.reason || "Host unavailable")}</div>
           </div>
-          <button type="button" class="btn btn-danger-outline btn-sm" data-unblock-id="${b.block_id}">${escapeHtml(tr("block.remove"))}</button>
+          <button type="button" class="btn btn-danger-outline btn-sm" data-unblock-id="${b.block_id}">Remove</button>
         </div>
       `
       )
@@ -2847,7 +3056,7 @@ async function refreshBlockedDatesList(vehicleId) {
           await apiFetch(`/api/v1/vehicles/${vehicleId}/blocked-dates/${btn.dataset.unblockId}`, {
             method: "DELETE",
           });
-          showToast(tr("block.removedToast"), "success");
+          showToast("Blocked dates removed.", "success");
           await refreshBlockedDatesList(vehicleId);
         } catch (err) {
           showAlert("blk-feedback", err.message, "error");
@@ -2862,18 +3071,29 @@ async function refreshBlockedDatesList(vehicleId) {
 async function handleBlockDatesSubmit(e) {
   e.preventDefault();
   hideAlert("blk-feedback");
+  const today = getTodayIso();
   const vehicleId = Number(document.getElementById("blk-vehicle-id").value);
+  const startDate = document.getElementById("blk-start-date").value;
+  const endDate = document.getElementById("blk-end-date").value;
+  if (!startDate || startDate < today) {
+    showAlert("blk-feedback", tr("block.pastDateError", { today }), "error");
+    return;
+  }
+  if (calcDaysBetween(startDate, endDate) <= 0) {
+    showAlert("blk-feedback", tr("booking.invalidDateRange"), "error");
+    return;
+  }
   const payload = {
-    start_date: document.getElementById("blk-start-date").value,
-    end_date: document.getElementById("blk-end-date").value,
-    reason: document.getElementById("blk-reason").value.trim() || tr("block.defaultReason"),
+    start_date: startDate,
+    end_date: endDate,
+    reason: document.getElementById("blk-reason").value.trim() || "Host unavailable",
   };
   try {
     await apiFetch(`/api/v1/vehicles/${vehicleId}/blocked-dates`, {
       method: "POST",
       body: JSON.stringify(payload),
     });
-    showToast(tr("block.addedToast"), "success");
+    showToast("Dates blocked on calendar.", "success");
     document.getElementById("blk-reason").value = "";
     await refreshBlockedDatesList(vehicleId);
   } catch (err) {
@@ -2891,23 +3111,18 @@ function renderVehicleReviews(reviews, avgRating) {
   if (!summaryEl || !listEl) return;
 
   if (!reviews || reviews.length === 0) {
-    summaryEl.textContent = tr("booking.noReviewsShort", { rating: Number(avgRating || 5).toFixed(1) });
-    listEl.innerHTML = `<p class="muted-note" style="margin:0;">${escapeHtml(tr("booking.beFirstReview"))}</p>`;
+    summaryEl.textContent = `★ ${Number(avgRating || 5).toFixed(1)} · No renter reviews yet`;
+    listEl.innerHTML = `<p class="muted-note" style="margin:0;">Be the first to review this car after completing your trip.</p>`;
     return;
   }
 
-  const unit = tr(reviews.length === 1 ? "booking.reviewSingular" : "booking.reviewPlural");
-  summaryEl.textContent = tr("booking.reviewsSummary", {
-    rating: Number(avgRating).toFixed(1),
-    count: reviews.length,
-    unit,
-  });
+  summaryEl.textContent = `★ ${Number(avgRating).toFixed(1)} (${reviews.length} ${reviews.length === 1 ? "review" : "reviews"})`;
   listEl.innerHTML = reviews
     .map(
       (r) => `
       <div class="review-item">
         <div class="review-item-top">
-          <strong>${escapeHtml(r.renter_name || tr("party.Renter"))}</strong>
+          <strong>${escapeHtml(r.renter_name || "Renter")}</strong>
           <span style="color:#f59e0b;font-weight:700;">${"★".repeat(r.rating)}${"☆".repeat(5 - r.rating)}</span>
         </div>
         ${r.comment ? `<div>${escapeHtml(r.comment)}</div>` : ""}
@@ -2920,12 +3135,8 @@ function renderVehicleReviews(reviews, avgRating) {
 function openReviewDialog(booking) {
   const dialog = document.getElementById("review-dialog");
   hideAlert("rv-feedback");
-  state.activeReviewBooking = booking;
   document.getElementById("rv-booking-id").value = booking.booking_id;
-  document.getElementById("rv-subtitle").textContent = tr("review.subtitle", {
-    vehicle: booking.vehicle_name || `Vehicle #${booking.vehicle_id}`,
-    id: booking.booking_id,
-  });
+  document.getElementById("rv-subtitle").textContent = `${booking.vehicle_name || `Vehicle #${booking.vehicle_id}`} · Trip #${booking.booking_id}`;
   document.getElementById("rv-rating").value = "5";
   document.getElementById("rv-comment").value = "";
   document.querySelectorAll("#rv-star-picker .star-btn").forEach((b) => b.classList.add("active"));
@@ -2946,7 +3157,7 @@ async function handleReviewSubmit(e) {
       body: JSON.stringify(payload),
     });
     document.getElementById("review-dialog").close();
-    showToast(tr("review.publishedToast"), "success");
+    showToast("Thank you! Your review has been published.", "success");
     await Promise.all([loadRenterBookingsView(), fetchAndRenderVehicles()]);
   } catch (err) {
     showAlert("rv-feedback", err.message, "error");
@@ -2973,7 +3184,7 @@ async function loadNotifications() {
     }
 
     if (items.length === 0) {
-      listEl.innerHTML = `<p class="muted-note" style="margin:0.5rem 0;">${escapeHtml(tr("nav.allCaughtUp"))}</p>`;
+      listEl.innerHTML = `<p class="muted-note" style="margin:0.5rem 0;">You're all caught up — no notifications yet.</p>`;
       return;
     }
 
@@ -2993,7 +3204,7 @@ async function loadNotifications() {
         try {
           await apiFetch(`/api/v1/notifications/${el.dataset.notifId}/read`, { method: "POST" });
           await loadNotifications();
-        } catch (_e) {}
+        } catch (_e) { }
       });
     });
   } catch (_err) {
@@ -3009,12 +3220,7 @@ function updatePickerPin(lat, lng) {
   document.getElementById("vd-latitude").value = Number(lat).toFixed(5);
   document.getElementById("vd-longitude").value = Number(lng).toFixed(5);
   const lbl = document.getElementById("vd-coords-label");
-  if (lbl) {
-    lbl.textContent = tr("vehicle.coordsPinned", {
-      lat: Number(lat).toFixed(4),
-      lng: Number(lng).toFixed(4),
-    });
-  }
+  if (lbl) lbl.textContent = `Pinned at ${Number(lat).toFixed(4)}, ${Number(lng).toFixed(4)} — click map to adjust.`;
   if (state.pickerMap && typeof L !== "undefined") {
     if (state.pickerMarker) {
       state.pickerMarker.setLatLng([lat, lng]);
@@ -3053,7 +3259,7 @@ async function geocodePickupAddress() {
   const city = document.getElementById("vd-location")?.value.trim();
   const query = [addr, city].filter(Boolean).join(", ");
   if (!query) {
-    showAlert("vd-feedback", tr("vehicle.geocodeEmpty"), "warning");
+    showAlert("vd-feedback", "Enter a street address or city first, then click Find on Map.", "warning");
     return;
   }
   hideAlert("vd-feedback");
@@ -3063,99 +3269,20 @@ async function geocodePickupAddress() {
     );
     const data = await res.json();
     if (!Array.isArray(data) || data.length === 0) {
-      showAlert("vd-feedback", tr("vehicle.geocodeNotFound"), "warning");
+      showAlert("vd-feedback", "Address not found on map. Click directly on the map to place the pin.", "warning");
       return;
     }
     const lat = Number(data[0].lat);
     const lng = Number(data[0].lon);
     updatePickerPin(lat, lng);
-    showToast(tr("vehicle.geocodeUpdated"), "success");
+    showToast("Pickup pin updated from address!", "success");
   } catch (_err) {
-    showAlert("vd-feedback", tr("vehicle.geocodeError"), "warning");
-  }
-}
-
-// ---------------------------------------------------------------------------
-// 6. Live Multi-Language Switching (No Page Reload)
-// ---------------------------------------------------------------------------
-
-async function handleLanguageChange(lang) {
-  if (!window.I18N) return;
-  window.I18N.setLang(lang);
-
-  // Update mobile map toggle label
-  const toggleMapBtn = document.getElementById("btn-toggle-map-view");
-  const split = document.getElementById("explore-split");
-  if (toggleMapBtn && split) {
-    const showingMap = split.classList.contains("show-mobile-map");
-    toggleMapBtn.textContent = tr(showingMap ? "explore.showList" : "explore.showMap");
-  }
-
-  updateAuthUI();
-  await refreshCurrentView();
-
-  // Re-render any currently open <dialog> modals immediately
-  const bookingDlg = document.getElementById("booking-dialog");
-  if (bookingDlg && bookingDlg.open && state.selectedVehicle) {
-    renderBookingModalVehicleDetails();
-    configureCheckoutLicenseSection();
-    updateBookingLiveCalculation();
-    renderAvailabilityCalendar();
-    setBookingStep(state.bookingStep);
-    if (state.lastCreatedBooking) {
-      renderBookingSuccessSummary(state.lastCreatedBooking);
-    }
-  }
-
-  const chatDlg = document.getElementById("chat-dialog");
-  if (chatDlg && chatDlg.open && state.activeChatBooking) {
-    renderChatHeader(state.activeChatBooking);
-    await loadChatMessages(state.activeChatBooking.booking_id);
-  }
-
-  const handoverDlg = document.getElementById("handover-dialog");
-  if (handoverDlg && handoverDlg.open && state.activeHandover) {
-    renderHandoverPhase();
-  }
-
-  const authDlg = document.getElementById("auth-dialog");
-  if (authDlg && authDlg.open) {
-    setAuthTab(state.activeAuthTab || "login");
-  }
-
-  const vehDlg = document.getElementById("vehicle-dialog");
-  if (vehDlg && vehDlg.open) {
-    if (state.editingVehicle) {
-      document.getElementById("vd-title").textContent = tr("vehicle.editTitle", { id: state.editingVehicle.vehicle_id });
-      document.getElementById("vd-submit-btn").textContent = tr("vehicle.updateBtn");
-    } else {
-      document.getElementById("vd-title").textContent = tr("vehicle.listNewTitle");
-      document.getElementById("vd-submit-btn").textContent = tr("vehicle.publishBtn");
-    }
-    renderVehicleFormPhotos();
-    const lat = document.getElementById("vd-latitude")?.value;
-    const lng = document.getElementById("vd-longitude")?.value;
-    if (lat && lng) updatePickerPin(Number(lat), Number(lng));
-  }
-
-  const reviewDlg = document.getElementById("review-dialog");
-  if (reviewDlg && reviewDlg.open && state.activeReviewBooking) {
-    document.getElementById("rv-subtitle").textContent = tr("review.subtitle", {
-      vehicle: state.activeReviewBooking.vehicle_name || `Vehicle #${state.activeReviewBooking.vehicle_id}`,
-      id: state.activeReviewBooking.booking_id,
-    });
-  }
-
-  const blockDlg = document.getElementById("block-dates-dialog");
-  if (blockDlg && blockDlg.open && state.activeBlockVehicle) {
-    await refreshBlockedDatesList(state.activeBlockVehicle.vehicle_id);
+    showAlert("vd-feedback", "Could not reach geocoding service. Click on the map to set the pin manually.", "warning");
   }
 }
 
 async function init() {
-  if (window.I18N) {
-    window.I18N.applyTranslations(document);
-  }
+  applyMinDateConstraints();
   bindEvents();
   await loadCurrentUser();
   await fetchAndRenderVehicles();

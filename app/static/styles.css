@@ -55,7 +55,11 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
-h1, h2, h3, h4, .brand-text {
+h1,
+h2,
+h3,
+h4,
+.brand-text {
   font-family: "Plus Jakarta Sans", "Inter", -apple-system, BlinkMacSystemFont, sans-serif;
   letter-spacing: -0.025em;
 }
@@ -992,9 +996,17 @@ dialog::backdrop {
   overscroll-behavior: contain;
 }
 
-.modal-sm { max-width: 440px; }
-.modal-md { max-width: 620px; }
-.modal-lg { max-width: 960px; }
+.modal-sm {
+  max-width: 440px;
+}
+
+.modal-md {
+  max-width: 620px;
+}
+
+.modal-lg {
+  max-width: 960px;
+}
 
 .modal-header {
   padding: 1.2rem 1.5rem;
@@ -1376,9 +1388,23 @@ dialog::backdrop {
   border: 1px solid transparent;
 }
 
-.alert-error { background: var(--danger-bg); color: var(--danger); border-color: #fecaca; }
-.alert-warning { background: var(--warning-bg); color: var(--warning); border-color: #fde68a; }
-.alert-success { background: var(--success-bg); color: var(--success); border-color: #a7f3d0; }
+.alert-error {
+  background: var(--danger-bg);
+  color: var(--danger);
+  border-color: #fecaca;
+}
+
+.alert-warning {
+  background: var(--warning-bg);
+  color: var(--warning);
+  border-color: #fde68a;
+}
+
+.alert-success {
+  background: var(--success-bg);
+  color: var(--success);
+  border-color: #a7f3d0;
+}
 
 .hint-banner {
   display: flex;
@@ -1411,11 +1437,26 @@ dialog::backdrop {
 
 .status-ACTIVE,
 .status-CONFIRMED,
-.status-PAID { background: var(--success-bg); color: var(--success); }
-.status-PENDING { background: var(--warning-bg); color: var(--warning); }
+.status-PAID {
+  background: var(--success-bg);
+  color: var(--success);
+}
+
+.status-PENDING {
+  background: var(--warning-bg);
+  color: var(--warning);
+}
+
 .status-CANCELLED,
-.status-INACTIVE { background: var(--danger-bg); color: var(--danger); }
-.status-COMPLETED { background: var(--brand-soft); color: var(--brand-dark); }
+.status-INACTIVE {
+  background: var(--danger-bg);
+  color: var(--danger);
+}
+
+.status-COMPLETED {
+  background: var(--brand-soft);
+  color: var(--brand-dark);
+}
 
 .spec-pill {
   font-size: 0.74rem;
@@ -1446,8 +1487,13 @@ dialog::backdrop {
   box-shadow: var(--shadow-lg);
 }
 
-.toast-success { background: var(--success); }
-.toast-error { background: var(--danger); }
+.toast-success {
+  background: var(--success);
+}
+
+.toast-error {
+  background: var(--danger);
+}
 
 /* ==================== PAYMENT SUCCESS SCREEN ==================== */
 .payment-success-screen {
@@ -1673,8 +1719,14 @@ dialog::backdrop {
   border-radius: var(--radius-lg);
 }
 
-.empty-state h3 { margin: 0 0 0.4rem; }
-.empty-state p { margin: 0 0 1rem; color: var(--ink-secondary); }
+.empty-state h3 {
+  margin: 0 0 0.4rem;
+}
+
+.empty-state p {
+  margin: 0 0 1rem;
+  color: var(--ink-secondary);
+}
 
 .profile-grid {
   display: grid;
@@ -1912,16 +1964,20 @@ dialog::backdrop {
   .explore-split {
     grid-template-columns: 1fr;
   }
+
   .explore-map-col {
     position: static;
     display: none;
   }
+
   .explore-split.show-mobile-map .explore-list-col {
     display: none;
   }
+
   .explore-split.show-mobile-map .explore-map-col {
     display: block;
   }
+
   .mobile-map-toggle {
     display: inline-flex;
   }
@@ -1934,9 +1990,11 @@ dialog::backdrop {
     padding: 1rem;
     align-items: stretch;
   }
+
   .search-sep {
     display: none;
   }
+
   .vehicles-grid,
   .booking-modal-grid,
   .kpi-grid,
@@ -2057,8 +2115,13 @@ dialog::backdrop {
   background: rgba(15, 23, 42, 0.9);
 }
 
-.carousel-prev { left: 10px; }
-.carousel-next { right: 10px; }
+.carousel-prev {
+  left: 10px;
+}
+
+.carousel-next {
+  right: 10px;
+}
 
 .carousel-dots {
   position: absolute;
@@ -2148,6 +2211,17 @@ dialog::backdrop {
   cursor: not-allowed;
 }
 
+.cal-day.is-past {
+  color: #cbd5e1;
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.cal-nav-btn:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
 .cal-day.is-selected {
   background: var(--brand);
   color: #ffffff;
@@ -2175,8 +2249,13 @@ dialog::backdrop {
   vertical-align: middle;
 }
 
-.cal-dot-selected { background: var(--brand); }
-.cal-dot-booked { background: #cbd5e1; }
+.cal-dot-selected {
+  background: var(--brand);
+}
+
+.cal-dot-booked {
+  background: #cbd5e1;
+}
 
 .policy-note {
   margin: 0;
@@ -2364,45 +2443,4 @@ dialog::backdrop {
   border-radius: 50%;
   background: var(--success);
   box-shadow: 0 0 0 3px rgba(5, 150, 105, 0.2);
-}
-
-/* Compact Language Switcher Pill (EN / DE / FR / IT) */
-.lang-switcher {
-  display: inline-flex;
-  align-items: center;
-  gap: 2px;
-  background: var(--surface-subtle);
-  padding: 3px;
-  border-radius: 999px;
-  border: 1px solid var(--border);
-}
-
-.lang-btn {
-  border: none;
-  background: transparent;
-  color: var(--ink-secondary);
-  font: inherit;
-  font-size: 0.72rem;
-  font-weight: 700;
-  letter-spacing: 0.03em;
-  padding: 0.28rem 0.5rem;
-  border-radius: 999px;
-  cursor: pointer;
-  transition: background 0.15s, color 0.15s, box-shadow 0.15s;
-}
-
-.lang-btn:hover {
-  color: var(--ink);
-}
-
-.lang-btn.active {
-  background: var(--surface);
-  color: var(--brand);
-  box-shadow: var(--shadow-xs);
-}
-
-@media (max-width: 780px) {
-  .lang-switcher {
-    display: none;
-  }
 }

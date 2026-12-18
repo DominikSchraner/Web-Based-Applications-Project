@@ -1,11 +1,20 @@
 """Automated API, SQLite persistence, unified auth, mock checkout, chat, handover, and frontend tests for EasyDrive."""
 
+from datetime import date, timedelta
 from fastapi.testclient import TestClient
 
 from app.main import app
 from app.storage import DEFAULT_DB_PATH, get_connection, load_store, reset_store
 
 client = TestClient(app)
+
+
+def _future_iso(days_from_today: int) -> str:
+    return (date.today() + timedelta(days=days_from_today)).isoformat()
+
+
+def _past_iso(days_ago: int) -> str:
+    return (date.today() - timedelta(days=days_ago)).isoformat()
 
 
 def setup_function() -> None:
@@ -47,10 +56,10 @@ def test_frontend_served_with_required_ui_banners_and_modals() -> None:
 
 
 def test_filter_available_vehicles_by_city_and_dates() -> None:
-    """Vehicle 105 is booked 2026-12-01..2026-12-03, so only Vehicle 106 is available in Basel then."""
+    """Vehicle 105 is booked 2027-01-10..2027-01-12, so only Vehicle 106 is available in Basel then."""
     response = client.get(
         "/api/v1/vehicles",
-        params={"location": "Basel", "start_date": "2026-12-01", "end_date": "2026-12-03"},
+        params={"location": "Basel", "start_date": "2027-01-10", "end_date": "2027-01-12"},
     )
     assert response.status_code == 200
     vehicles = response.json()
@@ -64,8 +73,8 @@ def test_create_booking_with_mock_payment_and_license_persists_to_sqlite() -> No
     payload = {
         "vehicle_id": 105,
         "renter_id": 42,
-        "start_date": "2026-12-10",
-        "end_date": "2026-12-12",
+        "start_date": _future_iso(40),
+        "end_date": _future_iso(42),
         "notes": "Weekend trip, pickup at 09:00.",
         "drivers_license_number": "CH-BS-420199",
         "payment_cardholder": "Anna Keller",
@@ -111,8 +120,8 @@ def test_create_booking_conflict_leaves_sqlite_unchanged() -> None:
     payload = {
         "vehicle_id": 105,
         "renter_id": 42,
-        "start_date": "2026-12-01",
-        "end_date": "2026-12-03",
+        "start_date": "2027-01-10",
+        "end_date": "2027-01-12",
         "drivers_license_number": "CH-BS-420199",
         "notes": "Overlapping with existing booking 9005.",
     }
@@ -130,8 +139,8 @@ def test_create_booking_invalid_date_range_rejected() -> None:
     payload = {
         "vehicle_id": 105,
         "renter_id": 42,
-        "start_date": "2026-12-15",
-        "end_date": "2026-12-14",
+        "start_date": _future_iso(15),
+        "end_date": _future_iso(14),
         "drivers_license_number": "CH-BS-420199",
     }
     response = client.post("/api/v1/bookings", json=payload)
@@ -144,8 +153,8 @@ def test_self_booking_rejected() -> None:
     payload = {
         "vehicle_id": 105,
         "renter_id": 12,
-        "start_date": "2026-12-18",
-        "end_date": "2026-12-20",
+        "start_date": _future_iso(18),
+        "end_date": _future_iso(20),
     }
     response = client.post("/api/v1/bookings", json=payload)
     assert response.status_code == 400
@@ -477,8 +486,8 @@ def test_enhanced_vehicle_filters_users_and_availability_endpoint() -> None:
     assert avail.status_code == 200
     ranges = avail.json()
     assert len(ranges) == 1
-    assert ranges[0]["start_date"] == "2026-12-01"
-    assert ranges[0]["end_date"] == "2026-12-03"
+    assert ranges[0]["start_date"] == "2027-01-10"
+    assert ranges[0]["end_date"] == "2027-01-12"
 
 
 # ---------------------------------------------------------------------------
@@ -584,8 +593,8 @@ def test_post_trip_reviews_update_vehicle_average_rating() -> None:
         "/api/v1/bookings",
         json={
             "vehicle_id": 105,
-            "start_date": "2026-12-10",
-            "end_date": "2026-12-12",
+            "start_date": _future_iso(45),
+            "end_date": _future_iso(47),
             "drivers_license_number": "CH-ANNA-999",
             "payment_cardholder": "Anna Keller",
             "payment_card_number": "4242 4242 4242 4242",
@@ -687,7 +696,7 @@ def test_cancellation_policy_refund_and_notifications_and_unread_chat() -> None:
             "end_date": "2027-02-12",
             "drivers_license_number": "CH-ANNA-999",
             "payment_cardholder": "Anna Keller",
-            "payment_card_number": "4242",
+            "payment_card_number": "4242 4242 4242 4242",
             "payment_expiry": "12/28",
             "payment_cvc": "123",
         },
@@ -757,3 +766,97 @@ def test_vehicle_multi_photo_gallery_and_custom_pickup_pin() -> None:
     assert car["image_url"] == "data:image/jpeg;base64,AAA111"
     assert car["latitude"] == 47.5546
     assert car["pickup_address"] == "Barfüsserplatz 3, 4051 Basel"
+
+
+# ---------------------------------------------------------------------------
+# Past Date Protection & Strict Numeric Payment Validation Tests
+# ---------------------------------------------------------------------------
+
+
+def test_booking_and_blocking_in_the_past_rejected() -> None:
+    """Bookings and host blocked-dates starting before today must be rejected with 422."""
+    before_count = len(load_store()["bookings"])
+    anna_headers = _login_headers("anna.keller@example.ch", "renter123")
+    lukas_headers = _login_headers("lukas.meier@example.ch", "owner123")
+
+    # Yesterday's pick-up date is rejected
+    past_resp = client.post(
+        "/api/v1/bookings",
+        json={
+            "vehicle_id": 106,
+            "start_date": _past_iso(1),
+            "end_date": _future_iso(1),
+            "drivers_license_number": "CH-BS-420199",
+            "payment_cardholder": "Anna Keller",
+            "payment_card_number": "4242 4242 4242 4242",
+            "payment_expiry": "12/28",
+            "payment_cvc": "123",
+        },
+        headers=anna_headers,
+    )
+    assert past_resp.status_code == 422
+    assert len(load_store()["bookings"]) == before_count
+
+    # Blocking past dates as a host is also rejected
+    past_blk = client.post(
+        "/api/v1/vehicles/105/blocked-dates",
+        json={"start_date": _past_iso(2), "end_date": _future_iso(1), "reason": "Past"},
+        headers=lukas_headers,
+    )
+    assert past_blk.status_code == 422
+
+    # Booking starting TODAY is valid and accepted
+    today_resp = client.post(
+        "/api/v1/bookings",
+        json={
+            "vehicle_id": 106,
+            "start_date": _future_iso(0),
+            "end_date": _future_iso(2),
+            "drivers_license_number": "CH-BS-420199",
+            "payment_cardholder": "Anna Keller",
+            "payment_card_number": "4242 4242 4242 4242",
+            "payment_expiry": "12/28",
+            "payment_cvc": "123",
+        },
+        headers=anna_headers,
+    )
+    assert today_resp.status_code == 201
+
+
+def test_payment_fields_reject_letters_and_invalid_formats() -> None:
+    """Card number, expiry, and CVC reject letters, short/malformed values, and expired dates (422)."""
+    anna_headers = _login_headers("anna.keller@example.ch", "renter123")
+    base = {
+        "vehicle_id": 106,
+        "start_date": _future_iso(30),
+        "end_date": _future_iso(32),
+        "drivers_license_number": "CH-BS-420199",
+        "payment_cardholder": "Anna Keller",
+        "payment_card_number": "4242 4242 4242 4242",
+        "payment_expiry": "12/28",
+        "payment_cvc": "123",
+    }
+
+    invalid_cases = [
+        {"payment_card_number": "abcd efgh ijkl mnop"},
+        {"payment_card_number": "4242 4242 4242 abcd"},
+        {"payment_card_number": "4242"},
+        {"payment_expiry": "ab/cd"},
+        {"payment_expiry": "13/28"},
+        {"payment_expiry": "00/28"},
+        {"payment_expiry": "01/20"},
+        {"payment_cvc": "abc"},
+        {"payment_cvc": "12a"},
+        {"payment_cvc": "12"},
+        {"payment_cvc": "12345"},
+    ]
+
+    for overrides in invalid_cases:
+        resp = client.post("/api/v1/bookings", json={**base, **overrides}, headers=anna_headers)
+        assert resp.status_code == 422, f"Expected 422 for {overrides}, got {resp.status_code}"
+
+    # Verify HTML inputs enforce numeric mode and patterns
+    html = client.get("/").text
+    assert 'id="bd-cc-number"' in html and 'inputmode="numeric"' in html
+    assert 'id="bd-cc-expiry"' in html and 'pattern="(0[1-9]|1[0-2])/[0-9]{2}"' in html
+    assert 'id="bd-cc-cvc"' in html and 'pattern="[0-9]{3,4}"' in html
