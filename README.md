@@ -179,11 +179,13 @@ pytest -v
 - Post-trip reviews & dynamic vehicle rating updates, host blocked dates (`409 VEHICLE_BLOCKED`), 24-hour cancellation refund rules, in-app notifications, unread chat counters, multi-photo galleries, and custom pickup coordinates.
 - Strict Admin access control (`401`/`403` for non-admins), KPI calculation, user governance, fleet moderation, booking oversight, and database reset.
 
-### 4. Optional Cloud Deployment (Render + Supabase PostgreSQL)
+### 4. Cloud Deployment (Render + Supabase PostgreSQL)
 
-EasyDrive supports **dual-mode persistence** in [`app/storage.py`](app/storage.py):
-- **GitHub Codespaces & Local Dev (Zero Config):** When `DATABASE_URL` is unset, EasyDrive automatically uses local SQLite (`data/easydrive.db`) and seeds demo data on startup.
-- **Cloud Deployment (Render + Supabase):** When `DATABASE_URL` is set to a Supabase PostgreSQL Session Pooler URI (see [`.env.example`](.env.example)), EasyDrive automatically creates all tables and persists data in Supabase PostgreSQL. Use [`render.yaml`](render.yaml) to deploy directly on Render with `uvicorn app.main:app --host 0.0.0.0 --port $PORT`.
+EasyDrive is deployed using **Render** (web hosting) and **Supabase** (hosted PostgreSQL database), while keeping all business logic in [`app/services.py`](app/services.py) and database queries in [`app/storage.py`](app/storage.py):
+
+- **Cloud Deployment (Render Free Tier + Supabase):** When `DATABASE_URL` is set to our Supabase PostgreSQL Session Pooler URI (see [`.env.example`](.env.example) and [`render.yaml`](render.yaml)), EasyDrive automatically initializes all tables and persists all data in **Supabase PostgreSQL**.
+  > **Note (Render Free Tier Cold Start):** Because the live deployment runs on Render's **free tier**, the web service spins down after periods of inactivity. When opening the deployed URL after idle time, the **initial page load may take ~30–50 seconds** while the container starts up again.
+- **GitHub Codespaces & Local Dev (Zero Config):** When `DATABASE_URL` is unset, EasyDrive automatically falls back to local **SQLite (`data/easydrive.db`)** and seeds all demo data on startup—so it runs immediately in any GitHub Codespace without requiring secrets.
 
 ---
 
