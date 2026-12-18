@@ -32,7 +32,9 @@ def test_frontend_served_with_required_ui_banners_and_modals() -> None:
     """GET / serves the web UI with checkout, driver's license hint banner, chat, and handover modals."""
     response = client.get("/")
     assert response.status_code == 200
-    assert "Find the Perfect Car to Rent on EasyDrive" in response.text
+    assert "Rent local cars" in response.text
+    assert 'id="explore-map"' in response.text
+    assert 'id="vehicle-detail-map"' in response.text
     assert 'id="booking-dialog"' in response.text
     assert 'id="chat-dialog"' in response.text
     assert 'id="handover-dialog"' in response.text
@@ -566,3 +568,192 @@ def test_admin_full_management_kpis_users_vehicles_and_bookings() -> None:
     assert reset_resp.json()["users_count"] == 5
     assert reset_resp.json()["vehicles_count"] == 8
     assert reset_resp.json()["bookings_count"] == 4
+
+
+# ---------------------------------------------------------------------------
+# New Feature Tests: Reviews, Multi-Photos, Blocked Dates, Cancellation Policy,
+# Unread Chat Badges, Notifications & Custom Pickup Coordinates
+# ---------------------------------------------------------------------------
+
+
+def test_post_trip_reviews_update_vehicle_average_rating() -> None:
+    """Renters can review COMPLETED bookings once; vehicle rating & reviews_count update dynamically."""
+    anna_headers = _login_headers("anna.keller@example.ch", "renter123")
+
+    created = client.post(
+        "/api/v1/bookings",
+        json={
+            "vehicle_id": 105,
+            "start_date": "2026-12-10",
+            "end_date": "2026-12-12",
+            "drivers_license_number": "CH-ANNA-999",
+            "payment_cardholder": "Anna Keller",
+            "payment_card_number": "4242 4242 4242 4242",
+            "payment_expiry": "12/28",
+            "payment_cvc": "123",
+        },
+        headers=anna_headers,
+    )
+    assert created.status_code == 201
+    booking_id = created.json()["booking_id"]
+
+    # Review before COMPLETED should be rejected with 409
+    early = client.post(
+        f"/api/v1/bookings/{booking_id}/review",
+        json={"rating": 4, "comment": "Too early"},
+        headers=anna_headers,
+    )
+    assert early.status_code == 409
+
+    # Owner approves and completes booking
+    lukas_headers = _login_headers("lukas.meier@example.ch", "owner123")
+    assert client.patch(f"/api/v1/bookings/{booking_id}", json={"status": "CONFIRMED"}, headers=lukas_headers).status_code == 200
+    assert client.patch(f"/api/v1/bookings/{booking_id}", json={"status": "COMPLETED"}, headers=lukas_headers).status_code == 200
+
+    # Anna submits 4-star review
+    rev = client.post(
+        f"/api/v1/bookings/{booking_id}/review",
+        json={"rating": 4, "comment": "Smooth electric drive!"},
+        headers=anna_headers,
+    )
+    assert rev.status_code == 201
+    assert rev.json()["rating"] == 4
+
+    # Vehicle #105 dynamically reflects rating=4.0 and reviews_count=1
+    car = client.get("/api/v1/vehicles/105").json()
+    assert car["rating"] == 4.0
+    assert car["reviews_count"] == 1
+
+    # Reviews endpoint lists it
+    reviews_list = client.get("/api/v1/vehicles/105/reviews").json()
+    assert len(reviews_list) == 1
+    assert reviews_list[0]["comment"] == "Smooth electric drive!"
+
+
+def test_host_blocked_dates_block_search_and_booking() -> None:
+    """Host-blocked dates exclude the car from search and reject overlapping bookings with 409."""
+    lukas_headers = _login_headers("lukas.meier@example.ch", "owner123")
+
+    blk = client.post(
+        "/api/v1/vehicles/105/blocked-dates",
+        json={"start_date": "2026-12-20", "end_date": "2026-12-23", "reason": "Ski weekend"},
+        headers=lukas_headers,
+    )
+    assert blk.status_code == 201
+    block_id = blk.json()["block_id"]
+
+    # Availability endpoint includes the BLOCKED range
+    avail = client.get("/api/v1/vehicles/105/availability").json()
+    assert any(r["status"] == "BLOCKED" and r["block_id"] == block_id for r in avail)
+
+    # Search for Basel Dec 20-22 excludes car 105
+    search = client.get(
+        "/api/v1/vehicles",
+        params={"location": "Basel", "start_date": "2026-12-20", "end_date": "2026-12-22"},
+    ).json()
+    assert all(v["vehicle_id"] != 105 for v in search)
+
+    # Booking attempt during blocked dates returns 409 VEHICLE_BLOCKED
+    anna_headers = _login_headers("anna.keller@example.ch", "renter123")
+    conflict = client.post(
+        "/api/v1/bookings",
+        json={
+            "vehicle_id": 105,
+            "start_date": "2026-12-21",
+            "end_date": "2026-12-22",
+            "drivers_license_number": "CH-ANNA-999",
+        },
+        headers=anna_headers,
+    )
+    assert conflict.status_code == 409
+    assert conflict.json()["detail"]["error"] == "VEHICLE_BLOCKED"
+
+    # Unblocking restores availability
+    unblk = client.delete(f"/api/v1/vehicles/105/blocked-dates/{block_id}", headers=lukas_headers)
+    assert unblk.status_code == 200
+
+
+def test_cancellation_policy_refund_and_notifications_and_unread_chat() -> None:
+    """Verify 24h cancellation refund calculation, in-app notifications, and unread chat counter."""
+    anna_headers = _login_headers("anna.keller@example.ch", "renter123")
+    lukas_headers = _login_headers("lukas.meier@example.ch", "owner123")
+
+    # Create a future booking (>24h away)
+    created = client.post(
+        "/api/v1/bookings",
+        json={
+            "vehicle_id": 105,
+            "start_date": "2027-02-10",
+            "end_date": "2027-02-12",
+            "drivers_license_number": "CH-ANNA-999",
+            "payment_cardholder": "Anna Keller",
+            "payment_card_number": "4242",
+            "payment_expiry": "12/28",
+            "payment_cvc": "123",
+        },
+        headers=anna_headers,
+    )
+    assert created.status_code == 201
+    booking_id = created.json()["booking_id"]
+
+    # Lukas received a BOOKING_REQUEST notification
+    lukas_notifs = client.get("/api/v1/notifications", headers=lukas_headers).json()
+    assert any(n["type"] == "BOOKING_REQUEST" and n["booking_id"] == booking_id for n in lukas_notifs)
+
+    # Anna sends a chat message -> Lukas sees unread_messages_count == 1 until he opens chat
+    msg_res = client.post(
+        f"/api/v1/bookings/{booking_id}/messages",
+        json={"content": "Hi Lukas, is 09:00 okay?"},
+        headers=anna_headers,
+    )
+    assert msg_res.status_code == 201
+    lukas_bookings = client.get("/api/v1/bookings?owner_id=12", headers=lukas_headers).json()
+    target = next(b for b in lukas_bookings if b["booking_id"] == booking_id)
+    assert target["unread_messages_count"] == 1
+
+    # Lukas reads chat -> unread count resets to 0
+    client.get(f"/api/v1/bookings/{booking_id}/messages", headers=lukas_headers)
+    lukas_bookings_after = client.get("/api/v1/bookings?owner_id=12", headers=lukas_headers).json()
+    target_after = next(b for b in lukas_bookings_after if b["booking_id"] == booking_id)
+    assert target_after["unread_messages_count"] == 0
+
+    # Anna cancels >24h before pick-up -> 100% free refund
+    cancelled = client.patch(
+        f"/api/v1/bookings/{booking_id}",
+        json={"status": "CANCELLED"},
+        headers=anna_headers,
+    )
+    assert cancelled.status_code == 200
+    c_data = cancelled.json()
+    assert c_data["payment_status"] == "REFUNDED"
+    assert c_data["refund_amount_chf"] == 150.0
+
+
+def test_vehicle_multi_photo_gallery_and_custom_pickup_pin() -> None:
+    """Hosts can publish a vehicle with multiple photos and exact map coordinates."""
+    lukas_headers = _login_headers("lukas.meier@example.ch", "owner123")
+    res = client.post(
+        "/api/v1/vehicles",
+        json={
+            "make": "Audi",
+            "model": "Q4 e-tron",
+            "year": 2025,
+            "license_plate": "BS-99911",
+            "location": "Basel",
+            "pickup_address": "Barfüsserplatz 3, 4051 Basel",
+            "latitude": 47.5546,
+            "longitude": 7.5898,
+            "daily_rate_chf": 88.0,
+            "photos": [
+                "data:image/jpeg;base64,AAA111",
+                "data:image/jpeg;base64,BBB222",
+            ],
+        },
+        headers=lukas_headers,
+    )
+    assert res.status_code == 201
+    car = res.json()
+    assert len(car["photos"]) == 2
+    assert car["image_url"] == "data:image/jpeg;base64,AAA111"
+    assert car["latitude"] == 47.5546
+    assert car["pickup_address"] == "Barfüsserplatz 3, 4051 Basel"

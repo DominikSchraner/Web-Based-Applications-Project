@@ -11,6 +11,7 @@ from fastapi import HTTPException, status
 from app.auth import generate_session_token, hash_password, verify_password
 from app.models import (
     AdminUserUpdate,
+    BlockedDateCreate,
     BookingCreate,
     BookingStatusUpdate,
     HandoverUpdate,
@@ -18,28 +19,43 @@ from app.models import (
     MessageCreate,
     ProfileUpdate,
     RegisterRequest,
+    ReviewCreate,
     VehicleCreate,
     VehicleUpdate,
 )
 from app.storage import (
     DEFAULT_DB_PATH,
+    create_notification_row,
     create_session_record,
     create_user_record,
+    delete_blocked_date_row,
     delete_session_token,
     delete_vehicle_row,
     get_booking_row,
     get_handover_protocol_row,
+    get_review_by_booking,
+    get_unread_message_counts_for_user,
     get_user_by_email,
     get_user_by_id,
     get_user_by_session_token,
     get_vehicle_row,
+    insert_blocked_date_row,
     insert_booking_row,
     insert_message_row,
+    insert_review_row,
     insert_vehicle_row,
+    list_all_blocked_dates,
+    list_blocked_dates_for_vehicle,
     list_bookings_rows,
     list_messages_for_booking,
+    list_notifications_for_user,
+    list_reviews_for_vehicle,
     list_users_with_stats,
     list_vehicles_rows,
+    mark_all_notifications_read_row,
+    mark_booking_messages_read_for_user,
+    mark_notification_read_row,
+    update_booking_cancellation_row,
     update_booking_status_row,
     update_user_record,
     update_vehicle_row,
@@ -210,6 +226,7 @@ def list_available_vehicles(
 
     vehicles = list_vehicles_rows(db_path=db_path)
     bookings = list_bookings_rows(db_path=db_path)
+    blocked_dates = list_all_blocked_dates(db_path=db_path)
 
     loc_filter = location.strip().lower() if location else None
     raw_cat = category or car_type
@@ -271,6 +288,15 @@ def list_available_vehicles(
                 if dates_overlap(start_date, end_date, b_start, b_end):
                     has_conflict = True
                     break
+            if not has_conflict:
+                for blk in blocked_dates:
+                    if blk["vehicle_id"] != vehicle["vehicle_id"]:
+                        continue
+                    blk_start = date.fromisoformat(str(blk["start_date"]))
+                    blk_end = date.fromisoformat(str(blk["end_date"]))
+                    if dates_overlap(start_date, end_date, blk_start, blk_end):
+                        has_conflict = True
+                        break
             if has_conflict:
                 continue
 
@@ -293,21 +319,102 @@ def get_vehicle_by_id(vehicle_id: int, db_path: Path = DEFAULT_DB_PATH) -> Dict[
 def get_vehicle_availability(
     vehicle_id: int, db_path: Path = DEFAULT_DB_PATH
 ) -> List[Dict[str, Any]]:
-    """Return active (PENDING or CONFIRMED) booked date ranges for a vehicle."""
+    """Return active (PENDING/CONFIRMED) bookings AND host-blocked dates for a vehicle."""
     get_vehicle_by_id(vehicle_id, db_path=db_path)
     bookings = list_bookings_rows(db_path=db_path)
-    ranges = [
+    blocked = list_blocked_dates_for_vehicle(vehicle_id, db_path=db_path)
+    ranges: List[Dict[str, Any]] = [
         {
             "booking_id": b["booking_id"],
+            "block_id": None,
             "start_date": b["start_date"],
             "end_date": b["end_date"],
             "status": b["status"],
+            "reason": None,
         }
         for b in bookings
         if b["vehicle_id"] == vehicle_id and b["status"] in ("PENDING", "CONFIRMED")
     ]
+    for blk in blocked:
+        ranges.append(
+            {
+                "booking_id": None,
+                "block_id": blk["block_id"],
+                "start_date": blk["start_date"],
+                "end_date": blk["end_date"],
+                "status": "BLOCKED",
+                "reason": blk.get("reason") or "Host unavailable",
+            }
+        )
     ranges.sort(key=lambda item: item["start_date"])
     return ranges
+
+
+def add_vehicle_blocked_date(
+    vehicle_id: int,
+    payload: BlockedDateCreate,
+    current_user: Dict[str, Any],
+    db_path: Path = DEFAULT_DB_PATH,
+) -> Dict[str, Any]:
+    """Allow a vehicle owner (or admin) to block personal unavailability dates."""
+    vehicle = get_vehicle_by_id(vehicle_id, db_path=db_path)
+    if current_user["role"] != "admin" and vehicle["owner_id"] != current_user["user_id"]:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail={
+                "error": "FORBIDDEN_VEHICLE_ACTION",
+                "message": "Only the vehicle owner or an admin can block dates on this vehicle.",
+            },
+        )
+    # Prevent blocking over existing active bookings
+    for b in list_bookings_rows(db_path=db_path):
+        if b["vehicle_id"] == vehicle_id and b["status"] in ("PENDING", "CONFIRMED"):
+            if dates_overlap(
+                payload.start_date,
+                payload.end_date,
+                date.fromisoformat(str(b["start_date"])),
+                date.fromisoformat(str(b["end_date"])),
+            ):
+                raise HTTPException(
+                    status_code=status.HTTP_409_CONFLICT,
+                    detail={
+                        "error": "ACTIVE_BOOKING_CONFLICT",
+                        "message": f"Cannot block dates overlapping active booking #{b['booking_id']} ({b['start_date']} to {b['end_date']}).",
+                    },
+                )
+    return insert_blocked_date_row(
+        vehicle_id=vehicle_id,
+        start_date=payload.start_date.isoformat(),
+        end_date=payload.end_date.isoformat(),
+        reason=(payload.reason or "Host unavailable").strip(),
+        created_at=_utc_now_iso(),
+        db_path=db_path,
+    )
+
+
+def remove_vehicle_blocked_date(
+    vehicle_id: int,
+    block_id: int,
+    current_user: Dict[str, Any],
+    db_path: Path = DEFAULT_DB_PATH,
+) -> Dict[str, Any]:
+    """Remove a previously blocked unavailability range for a vehicle."""
+    vehicle = get_vehicle_by_id(vehicle_id, db_path=db_path)
+    if current_user["role"] != "admin" and vehicle["owner_id"] != current_user["user_id"]:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail={
+                "error": "FORBIDDEN_VEHICLE_ACTION",
+                "message": "Only the vehicle owner or an admin can unblock dates on this vehicle.",
+            },
+        )
+    deleted = delete_blocked_date_row(block_id, vehicle_id, db_path=db_path)
+    if not deleted:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail={"error": "BLOCK_NOT_FOUND", "message": f"Blocked date #{block_id} was not found."},
+        )
+    return {"deleted": True, "block_id": block_id}
 
 
 def create_vehicle(
@@ -543,6 +650,22 @@ def create_booking(
                 },
             )
 
+    # Also check host-blocked unavailability dates
+    for blk in list_blocked_dates_for_vehicle(payload.vehicle_id, db_path=db_path):
+        blk_start = date.fromisoformat(str(blk["start_date"]))
+        blk_end = date.fromisoformat(str(blk["end_date"]))
+        if dates_overlap(payload.start_date, payload.end_date, blk_start, blk_end):
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail={
+                    "error": "VEHICLE_BLOCKED",
+                    "message": (
+                        f"Vehicle {payload.vehicle_id} is blocked by the host for those dates "
+                        f"({blk['start_date']} to {blk['end_date']}: {blk.get('reason') or 'Unavailable'})."
+                    ),
+                },
+            )
+
     # Optionally save newly supplied checkout driver's license back to the user profile
     if payload.save_license_to_profile and (payload.drivers_license_number or payload.drivers_license_image):
         update_user_record(
@@ -583,7 +706,20 @@ def create_booking(
         "payment_status": "PAID" if has_payment_input else "UNPAID",
         "created_at": _utc_now_iso(),
     }
-    return insert_booking_row(new_booking, db_path=db_path)
+    created = insert_booking_row(new_booking, db_path=db_path)
+    # Notify the vehicle host about the new booking request
+    create_notification_row(
+        user_id=int(vehicle["owner_id"]),
+        notif_type="BOOKING_REQUEST",
+        title=f"New booking request #{created['booking_id']}",
+        message=(
+            f"{renter['name']} requested {vehicle['make']} {vehicle['model']} "
+            f"({created['start_date']} to {created['end_date']}, CHF {created['total_price_chf']:.2f})."
+        ),
+        booking_id=created["booking_id"],
+        db_path=db_path,
+    )
+    return created
 
 
 def list_bookings(
@@ -591,10 +727,16 @@ def list_bookings(
     vehicle_id: Optional[int] = None,
     owner_id: Optional[int] = None,
     status_filter: Optional[str] = None,
+    viewer_user_id: Optional[int] = None,
     db_path: Path = DEFAULT_DB_PATH,
 ) -> List[Dict[str, Any]]:
-    """List bookings with optional filters for renter_id, vehicle_id, owner_id, or status."""
+    """List bookings with optional filters and per-viewer unread chat counts."""
     bookings = list_bookings_rows(db_path=db_path)
+    unread_map = (
+        get_unread_message_counts_for_user(viewer_user_id, db_path=db_path)
+        if viewer_user_id is not None
+        else {}
+    )
     results: List[Dict[str, Any]] = []
     for b in bookings:
         if renter_id is not None and b["renter_id"] != renter_id:
@@ -605,6 +747,7 @@ def list_bookings(
             continue
         if status_filter is not None and b["status"].upper() != status_filter.upper():
             continue
+        b["unread_messages_count"] = unread_map.get(b["booking_id"], 0)
         results.append(b)
     return results
 
@@ -679,8 +822,80 @@ def update_booking_status(
             },
         )
 
+    if target_status == "CANCELLED" and current_status != "CANCELLED":
+        # Cancellation Policy & Refund Calculation (24-hour window before start_date 00:00 UTC)
+        pickup_dt = datetime.fromisoformat(f"{booking['start_date']}T00:00:00+00:00")
+        now_dt = datetime.now(timezone.utc)
+        hours_until_pickup = (pickup_dt - now_dt).total_seconds() / 3600.0
+        total_chf = float(booking["total_price_chf"])
+        was_paid = booking.get("payment_status") == "PAID"
+
+        actor_is_renter_only = (
+            current_user is not None
+            and current_user["user_id"] == booking["renter_id"]
+            and current_user["role"] != "admin"
+            and current_user["user_id"] != booking.get("owner_id")
+        )
+
+        if not actor_is_renter_only:
+            refund_amount = total_chf if was_paid else 0.0
+            pay_status = "REFUNDED" if was_paid else "UNPAID"
+            policy_note = "Host/Admin cancellation — 100% full refund."
+        elif hours_until_pickup >= 24.0:
+            refund_amount = total_chf if was_paid else 0.0
+            pay_status = "REFUNDED" if was_paid else "UNPAID"
+            policy_note = "Free cancellation (>24h before pick-up) — 100% refund."
+        else:
+            refund_amount = round(total_chf * 0.5, 2) if was_paid else 0.0
+            pay_status = "PARTIAL_REFUND" if was_paid else "UNPAID"
+            policy_note = "Late cancellation (<24h before pick-up) — 50% partial refund."
+
+        updated = update_booking_cancellation_row(
+            booking_id=booking_id,
+            payment_status=pay_status,
+            refund_amount_chf=refund_amount,
+            policy_note=policy_note,
+            cancelled_at=_utc_now_iso(),
+            db_path=db_path,
+        )
+        assert updated is not None
+        # Notify the other party
+        recipient_id = (
+            int(booking["owner_id"])
+            if actor_is_renter_only and booking.get("owner_id")
+            else int(booking["renter_id"])
+        )
+        create_notification_row(
+            user_id=recipient_id,
+            notif_type="BOOKING_CANCELLED",
+            title=f"Booking #{booking_id} cancelled",
+            message=f"{booking.get('vehicle_name') or 'Vehicle'} ({booking['start_date']}–{booking['end_date']}). {policy_note}",
+            booking_id=booking_id,
+            db_path=db_path,
+        )
+        return updated
+
     updated = update_booking_status_row(booking_id, target_status, db_path=db_path)
     assert updated is not None
+
+    if target_status == "CONFIRMED" and current_status != "CONFIRMED":
+        create_notification_row(
+            user_id=int(booking["renter_id"]),
+            notif_type="BOOKING_CONFIRMED",
+            title=f"Booking #{booking_id} approved!",
+            message=f"Your trip in {booking.get('vehicle_name') or 'your car'} ({booking['start_date']}–{booking['end_date']}) is confirmed.",
+            booking_id=booking_id,
+            db_path=db_path,
+        )
+    elif target_status == "COMPLETED" and current_status != "COMPLETED":
+        create_notification_row(
+            user_id=int(booking["renter_id"]),
+            notif_type="BOOKING_COMPLETED",
+            title=f"Trip #{booking_id} completed — leave a review!",
+            message=f"How was your drive in {booking.get('vehicle_name') or 'the car'}? Share a 1–5 star rating in My Trips.",
+            booking_id=booking_id,
+            db_path=db_path,
+        )
     return updated
 
 
@@ -719,9 +934,10 @@ def list_booking_messages(
     current_user: Dict[str, Any],
     db_path: Path = DEFAULT_DB_PATH,
 ) -> List[Dict[str, Any]]:
-    """Return 1-on-1 chat history for a booking (renter, host, or admin only)."""
+    """Return 1-on-1 chat history for a booking and mark incoming messages as read."""
     booking = get_booking_by_id(booking_id, db_path=db_path)
     _assert_booking_participant(booking, current_user)
+    mark_booking_messages_read_for_user(booking_id, current_user["user_id"], db_path=db_path)
     messages = list_messages_for_booking(booking_id, db_path=db_path)
     for msg in messages:
         msg["sender_party"] = _sender_party_label(booking, msg["sender_id"])
@@ -734,7 +950,7 @@ def create_booking_message(
     current_user: Dict[str, Any],
     db_path: Path = DEFAULT_DB_PATH,
 ) -> Dict[str, Any]:
-    """Post a new 1-on-1 chat message between renter and host for a booking."""
+    """Post a new 1-on-1 chat message between renter and host and notify the recipient."""
     booking = get_booking_by_id(booking_id, db_path=db_path)
     party = _assert_booking_participant(booking, current_user)
 
@@ -755,7 +971,101 @@ def create_booking_message(
         db_path=db_path,
     )
     created["sender_party"] = party
+
+    # Notify the other booking participant
+    other_id = (
+        int(booking["owner_id"])
+        if current_user["user_id"] == booking["renter_id"] and booking.get("owner_id")
+        else int(booking["renter_id"])
+    )
+    if other_id != current_user["user_id"]:
+        preview = payload.content[:80] + ("…" if len(payload.content) > 80 else "")
+        create_notification_row(
+            user_id=other_id,
+            notif_type="NEW_MESSAGE",
+            title=f"New message from {current_user['name']} (Booking #{booking_id})",
+            message=preview,
+            booking_id=booking_id,
+            db_path=db_path,
+        )
     return created
+
+
+# ---------------------------------------------------------------------------
+# Post-Trip Reviews & In-App Notification Services
+# ---------------------------------------------------------------------------
+
+
+def create_booking_review(
+    booking_id: int,
+    payload: ReviewCreate,
+    current_user: Dict[str, Any],
+    db_path: Path = DEFAULT_DB_PATH,
+) -> Dict[str, Any]:
+    """Allow the renter of a COMPLETED booking to rate (1-5 stars) and review the vehicle."""
+    booking = get_booking_by_id(booking_id, db_path=db_path)
+    if current_user["role"] != "admin" and booking["renter_id"] != current_user["user_id"]:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail={"error": "FORBIDDEN_REVIEW", "message": "Only the renter of this trip can leave a review."},
+        )
+    if booking["status"] != "COMPLETED":
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail={
+                "error": "BOOKING_NOT_COMPLETED",
+                "message": "You can only leave a review after the trip status is COMPLETED.",
+            },
+        )
+    if get_review_by_booking(booking_id, db_path=db_path) is not None:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail={"error": "REVIEW_ALREADY_EXISTS", "message": "A review has already been submitted for this booking."},
+        )
+
+    review = insert_review_row(
+        booking_id=booking_id,
+        vehicle_id=int(booking["vehicle_id"]),
+        renter_id=int(booking["renter_id"]),
+        rating=payload.rating,
+        comment=(payload.comment or "").strip() or None,
+        created_at=_utc_now_iso(),
+        db_path=db_path,
+    )
+    if booking.get("owner_id"):
+        create_notification_row(
+            user_id=int(booking["owner_id"]),
+            notif_type="NEW_REVIEW",
+            title=f"New {payload.rating}★ review on {booking.get('vehicle_name') or 'your car'}",
+            message=review["comment"] or f"{current_user['name']} rated your car {payload.rating}/5 stars.",
+            booking_id=booking_id,
+            db_path=db_path,
+        )
+    return review
+
+
+def list_vehicle_reviews(vehicle_id: int, db_path: Path = DEFAULT_DB_PATH) -> List[Dict[str, Any]]:
+    """Return all post-trip reviews for a vehicle."""
+    get_vehicle_by_id(vehicle_id, db_path=db_path)
+    return list_reviews_for_vehicle(vehicle_id, db_path=db_path)
+
+
+def list_user_notifications(current_user: Dict[str, Any], db_path: Path = DEFAULT_DB_PATH) -> List[Dict[str, Any]]:
+    return list_notifications_for_user(current_user["user_id"], db_path=db_path)
+
+
+def mark_user_notification_read(
+    notification_id: int, current_user: Dict[str, Any], db_path: Path = DEFAULT_DB_PATH
+) -> Dict[str, Any]:
+    mark_notification_read_row(notification_id, current_user["user_id"], db_path=db_path)
+    return {"ok": True}
+
+
+def mark_all_user_notifications_read(
+    current_user: Dict[str, Any], db_path: Path = DEFAULT_DB_PATH
+) -> Dict[str, Any]:
+    mark_all_notifications_read_row(current_user["user_id"], db_path=db_path)
+    return {"ok": True}
 
 
 # ---------------------------------------------------------------------------
@@ -924,6 +1234,7 @@ def get_admin_stats(db_path: Path = DEFAULT_DB_PATH) -> Dict[str, Any]:
     users = list_users_with_stats(db_path=db_path)
     vehicles = list_vehicles_rows(db_path=db_path)
     bookings = list_bookings_rows(db_path=db_path)
+    blocked_dates = list_all_blocked_dates(db_path=db_path)
 
     users_by_role = {"user": 0, "admin": 0}
     for u in users:

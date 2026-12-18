@@ -1,992 +1,2599 @@
-openapi: 3.0.3
+openapi: 3.1.0
 info:
-  title: EasyDrive — Peer-to-Peer Vehicle Rental API
-  description: >-
-    Full-stack REST API contract for EasyDrive. Supports email/password authentication with
-    HttpOnly session cookies and Bearer tokens, role-based access control (renter, owner, admin),
-    multi-filter vehicle discovery, owner fleet CRUD, conflict-checked CHF bookings, and a
-    protected Admin Control Center backed by SQLite (`data/easydrive.db`).
-  version: 2.0.0
-servers:
-  - url: http://127.0.0.1:8000
-    description: Local FastAPI server
+  title: EasyDrive — Peer-to-Peer Vehicle Rental API & Web App
+  description: Full-stack web application and REST API for EasyDrive. Supports unified
+    user accounts (every registered user can both rent and list vehicles), optional
+    profile driver's license with checkout fallback, mock credit card checkout, 1-on-1
+    booking chat, web-based in-person handover protocol with photo uploads, and a
+    protected Admin Dashboard backed by SQLite.
+  version: 2.1.0
 paths:
   /api/v1/health:
     get:
-      tags: [Health]
-      summary: Service health check
+      tags:
+      - Health
+      summary: Health Check
+      description: Health endpoint returning service status and documentation links.
+      operationId: health_check_api_v1_health_get
       responses:
-        "200":
-          description: Service status and storage info
-
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                additionalProperties: true
+                type: object
+                title: Response Health Check Api V1 Health Get
+  /api/v1/users:
+    get:
+      tags:
+      - Users
+      summary: Get Users
+      description: List public unified user profiles for demo switching.
+      operationId: get_users_api_v1_users_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                items:
+                  $ref: '#/components/schemas/User'
+                type: array
+                title: Response Get Users Api V1 Users Get
   /api/v1/auth/register:
     post:
-      tags: [Auth]
-      summary: Register a new renter or owner account
+      tags:
+      - Auth
+      summary: Register Endpoint
+      description: Register a unified user account (can both rent cars and list own
+        vehicles).
+      operationId: register_endpoint_api_v1_auth_register_post
       requestBody:
-        required: true
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/RegisterRequest"
+              $ref: '#/components/schemas/RegisterRequest'
+        required: true
       responses:
-        "201":
-          description: Account created and session established
+        '201':
+          description: Successful Response
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/AuthResponse"
-        "409":
-          description: Email already registered
-        "422":
-          description: Validation error
-
+                $ref: '#/components/schemas/AuthResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
   /api/v1/auth/login:
     post:
-      tags: [Auth]
-      summary: Authenticate with email and password
+      tags:
+      - Auth
+      summary: Login Endpoint
+      description: Authenticate an existing account with email & password and issue
+        a session token + cookie.
+      operationId: login_endpoint_api_v1_auth_login_post
       requestBody:
-        required: true
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/LoginRequest"
+              $ref: '#/components/schemas/LoginRequest'
+        required: true
       responses:
-        "200":
-          description: Authenticated session token and user profile
+        '200':
+          description: Successful Response
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/AuthResponse"
-        "401":
-          description: Invalid credentials
-        "403":
-          description: Account deactivated
-
+                $ref: '#/components/schemas/AuthResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
   /api/v1/auth/logout:
     post:
-      tags: [Auth]
-      summary: Log out current session and clear session cookie
+      tags:
+      - Auth
+      summary: Logout Endpoint
+      description: Log out the current session and clear the session cookie.
+      operationId: logout_endpoint_api_v1_auth_logout_post
       responses:
-        "200":
-          description: Logged out
-
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                additionalProperties: true
+                type: object
+                title: Response Logout Endpoint Api V1 Auth Logout Post
   /api/v1/auth/me:
     get:
-      tags: [Auth]
-      summary: Get currently authenticated user profile
-      security:
-        - bearerAuth: []
-        - cookieAuth: []
+      tags:
+      - Auth
+      summary: Me Endpoint
+      description: Return the currently authenticated user profile including optional
+        driver's license data.
+      operationId: me_endpoint_api_v1_auth_me_get
       responses:
-        "200":
-          description: Current user profile
+        '200':
+          description: Successful Response
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/User"
-        "401":
-          description: Not authenticated
-
+                $ref: '#/components/schemas/User'
+    patch:
+      tags:
+      - Auth
+      summary: Update Profile Endpoint
+      description: Update authenticated user's profile name and optional driver's
+        license details.
+      operationId: update_profile_endpoint_api_v1_auth_me_patch
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProfileUpdate'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
   /api/v1/auth/become-host:
     post:
-      tags: [Auth]
-      summary: Upgrade an authenticated renter account to the owner role
-      security:
-        - bearerAuth: []
-        - cookieAuth: []
+      tags:
+      - Auth
+      summary: Become Host Endpoint
+      description: 'Backwards-compatible endpoint: unified user accounts already have
+        full hosting access.'
+      operationId: become_host_endpoint_api_v1_auth_become_host_post
       responses:
-        "200":
-          description: Updated user profile with owner role
+        '200':
+          description: Successful Response
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/User"
-        "401":
-          description: Not authenticated
-
+                $ref: '#/components/schemas/User'
   /api/v1/vehicles:
     get:
-      tags: [Vehicles]
-      summary: Search and filter available vehicles
+      tags:
+      - Vehicles
+      summary: Get Vehicles
+      description: List available vehicles with optional city, date-range, category,
+        price, and specification filters.
+      operationId: get_vehicles_api_v1_vehicles_get
       parameters:
-        - name: location
-          in: query
-          required: false
-          description: Filter by city name (case-insensitive, e.g., Basel, Zurich)
-          schema:
-            type: string
-            example: Basel
-        - name: start_date
-          in: query
-          required: false
-          description: Desired rental start date (YYYY-MM-DD)
-          schema:
-            type: string
+      - name: location
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          description: Filter by city (e.g., Basel, Zurich, Munich, Lake Como)
+          title: Location
+        description: Filter by city (e.g., Basel, Zurich, Munich, Lake Como)
+      - name: start_date
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
             format: date
-            example: "2026-12-10"
-        - name: end_date
-          in: query
-          required: false
-          description: Desired rental end date (YYYY-MM-DD)
-          schema:
-            type: string
+          - type: 'null'
+          description: Desired start date (YYYY-MM-DD)
+          title: Start Date
+        description: Desired start date (YYYY-MM-DD)
+      - name: end_date
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
             format: date
-            example: "2026-12-12"
-        - name: include_inactive
-          in: query
-          required: false
-          schema:
-            type: boolean
-            default: false
-        - name: category
-          in: query
-          required: false
-          schema:
-            type: string
-            enum: [compact, sedan, wagon, suv, van, luxury]
-        - name: transmission
-          in: query
-          required: false
-          schema:
-            type: string
-            enum: [automatic, manual]
-        - name: fuel_type
-          in: query
-          required: false
-          schema:
-            type: string
-            enum: [electric, hybrid, petrol, diesel]
-        - name: min_seats
-          in: query
-          required: false
-          schema:
-            type: integer
-            minimum: 1
+          - type: 'null'
+          description: Desired end date (YYYY-MM-DD)
+          title: End Date
+        description: Desired end date (YYYY-MM-DD)
+      - name: car_type
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          description: Filter by category (Electric, SUV, Convertible, Combi, Sports)
+          title: Car Type
+        description: Filter by category (Electric, SUV, Convertible, Combi, Sports)
+      - name: include_inactive
+        in: query
+        required: false
+        schema:
+          type: boolean
+          description: Include deactivated listings
+          default: false
+          title: Include Inactive
+        description: Include deactivated listings
+      - name: category
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          description: Filter by category (compact, sedan, wagon, suv, van, luxury)
+          title: Category
+        description: Filter by category (compact, sedan, wagon, suv, van, luxury)
+      - name: transmission
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          description: Filter by transmission (automatic, manual)
+          title: Transmission
+        description: Filter by transmission (automatic, manual)
+      - name: fuel_type
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          description: Filter by fuel type (electric, hybrid, petrol, diesel)
+          title: Fuel Type
+        description: Filter by fuel type (electric, hybrid, petrol, diesel)
+      - name: min_seats
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: integer
             maximum: 9
-        - name: min_daily_rate
-          in: query
-          required: false
-          schema:
-            type: number
-            format: float
-        - name: max_daily_rate
-          in: query
-          required: false
-          schema:
-            type: number
-            format: float
-        - name: owner_id
-          in: query
-          required: false
-          schema:
-            type: integer
-        - name: q
-          in: query
-          required: false
-          description: Free-text keyword search across make, model, city, plate, specs
-          schema:
-            type: string
+            minimum: 1
+          - type: 'null'
+          description: Minimum number of seats
+          title: Min Seats
+        description: Minimum number of seats
+      - name: min_daily_rate
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: number
+            minimum: 0
+          - type: 'null'
+          description: Minimum daily rate in CHF
+          title: Min Daily Rate
+        description: Minimum daily rate in CHF
+      - name: max_daily_rate
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: number
+            exclusiveMinimum: 0
+          - type: 'null'
+          description: Maximum daily rate in CHF
+          title: Max Daily Rate
+        description: Maximum daily rate in CHF
+      - name: owner_id
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          description: Filter by vehicle owner_id
+          title: Owner Id
+        description: Filter by vehicle owner_id
+      - name: q
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          description: Free-text search across make, model, city, specs
+          title: Q
+        description: Free-text search across make, model, city, specs
       responses:
-        "200":
-          description: List of matching available vehicles
+        '200':
+          description: Successful Response
           content:
             application/json:
               schema:
                 type: array
                 items:
-                  $ref: "#/components/schemas/Vehicle"
-        "400":
-          description: Invalid search date range
+                  $ref: '#/components/schemas/Vehicle'
+                title: Response Get Vehicles Api V1 Vehicles Get
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
     post:
-      tags: [Vehicles]
-      summary: Create a new vehicle listing (owner or admin)
-      security:
-        - bearerAuth: []
-        - cookieAuth: []
+      tags:
+      - Vehicles
+      summary: Create Vehicle Endpoint
+      description: Create a new vehicle listing for any authenticated unified user.
+      operationId: create_vehicle_endpoint_api_v1_vehicles_post
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/VehicleCreate"
+              $ref: '#/components/schemas/VehicleCreate'
       responses:
-        "201":
-          description: Vehicle listing created
+        '201':
+          description: Successful Response
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Vehicle"
-        "403":
-          description: Forbidden — requires owner or admin role
-        "422":
-          description: Validation error (e.g., non-positive daily rate)
-
+                $ref: '#/components/schemas/Vehicle'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
   /api/v1/vehicles/{vehicle_id}:
     get:
-      tags: [Vehicles]
-      summary: Retrieve vehicle details by ID
+      tags:
+      - Vehicles
+      summary: Get Vehicle
+      description: Retrieve full specifications for a single vehicle by ID.
+      operationId: get_vehicle_api_v1_vehicles__vehicle_id__get
       parameters:
-        - name: vehicle_id
-          in: path
-          required: true
-          schema:
-            type: integer
-            example: 105
+      - name: vehicle_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: Vehicle Id
       responses:
-        "200":
-          description: Vehicle details
+        '200':
+          description: Successful Response
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Vehicle"
-        "404":
-          description: Vehicle not found
+                $ref: '#/components/schemas/Vehicle'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
     put:
-      tags: [Vehicles]
-      summary: Update vehicle rate, location, specs, or active status
-      security:
-        - bearerAuth: []
-        - cookieAuth: []
+      tags:
+      - Vehicles
+      summary: Update Vehicle Endpoint
+      description: Update a vehicle's daily rate, location, specifications, or active
+        status.
+      operationId: update_vehicle_endpoint_api_v1_vehicles__vehicle_id__put
       parameters:
-        - name: vehicle_id
-          in: path
-          required: true
-          schema:
-            type: integer
-            example: 105
+      - name: vehicle_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: Vehicle Id
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/VehicleUpdate"
+              $ref: '#/components/schemas/VehicleUpdate'
       responses:
-        "200":
-          description: Updated vehicle object
+        '200':
+          description: Successful Response
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Vehicle"
-        "403":
-          description: Forbidden — not the vehicle owner or admin
-        "404":
-          description: Vehicle not found
+                $ref: '#/components/schemas/Vehicle'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
     delete:
-      tags: [Vehicles]
-      summary: Remove a vehicle listing (protected against active bookings — Rule 5)
-      security:
-        - bearerAuth: []
-        - cookieAuth: []
+      tags:
+      - Vehicles
+      summary: Delete Vehicle Endpoint
+      description: Remove a vehicle listing if no PENDING or CONFIRMED bookings exist
+        (Rule 5).
+      operationId: delete_vehicle_endpoint_api_v1_vehicles__vehicle_id__delete
       parameters:
-        - name: vehicle_id
-          in: path
-          required: true
-          schema:
-            type: integer
-            example: 105
+      - name: vehicle_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: Vehicle Id
       responses:
-        "200":
-          description: Vehicle removed
-        "403":
-          description: Forbidden — not the vehicle owner or admin
-        "404":
-          description: Vehicle not found
-        "409":
-          description: Conflict — vehicle has PENDING or CONFIRMED bookings
-
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+                title: Response Delete Vehicle Endpoint Api V1 Vehicles  Vehicle Id  Delete
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
   /api/v1/vehicles/{vehicle_id}/availability:
     get:
-      tags: [Vehicles]
-      summary: List active (PENDING or CONFIRMED) booked date ranges for a vehicle
+      tags:
+      - Vehicles
+      summary: Get Vehicle Availability Endpoint
+      description: Return active (PENDING/CONFIRMED) bookings and host-blocked dates
+        for a vehicle.
+      operationId: get_vehicle_availability_endpoint_api_v1_vehicles__vehicle_id__availability_get
       parameters:
-        - name: vehicle_id
-          in: path
-          required: true
-          schema:
-            type: integer
-            example: 105
+      - name: vehicle_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: Vehicle Id
       responses:
-        "200":
-          description: List of reserved date ranges
+        '200':
+          description: Successful Response
           content:
             application/json:
               schema:
                 type: array
                 items:
-                  $ref: "#/components/schemas/BookedRange"
-        "404":
-          description: Vehicle not found
-
-  /api/v1/bookings:
-    get:
-      tags: [Bookings]
-      summary: List bookings filtered by renter, vehicle, owner, or status
-      parameters:
-        - name: renter_id
-          in: query
-          required: false
-          schema:
-            type: integer
-            example: 42
-        - name: vehicle_id
-          in: query
-          required: false
-          schema:
-            type: integer
-            example: 105
-        - name: owner_id
-          in: query
-          required: false
-          schema:
-            type: integer
-            example: 12
-        - name: status
-          in: query
-          required: false
-          schema:
-            type: string
-            enum: [PENDING, CONFIRMED, CANCELLED, COMPLETED]
-      responses:
-        "200":
-          description: List of matching bookings
+                  $ref: '#/components/schemas/BookedRange'
+                title: Response Get Vehicle Availability Endpoint Api V1 Vehicles  Vehicle
+                  Id  Availability Get
+        '422':
+          description: Validation Error
           content:
             application/json:
               schema:
-                type: array
-                items:
-                  $ref: "#/components/schemas/Booking"
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/vehicles/{vehicle_id}/blocked-dates:
     post:
-      tags: [Bookings]
-      summary: Create a conflict-checked vehicle booking with server-calculated CHF pricing
-      security:
-        - bearerAuth: []
-        - cookieAuth: []
+      tags:
+      - Vehicles
+      summary: Add Vehicle Blocked Date Endpoint
+      description: Allow the vehicle owner (or admin) to block personal unavailability
+        dates.
+      operationId: add_vehicle_blocked_date_endpoint_api_v1_vehicles__vehicle_id__blocked_dates_post
+      parameters:
+      - name: vehicle_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: Vehicle Id
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/BookingCreate"
+              $ref: '#/components/schemas/BlockedDateCreate'
       responses:
-        "201":
-          description: Booking created with PENDING status and server-calculated CHF total
+        '201':
+          description: Successful Response
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Booking"
-        "400":
-          description: Self-booking violation (owner cannot rent own car)
-        "403":
-          description: Account deactivated or renter mismatch
-        "404":
-          description: Target vehicle not found
-        "409":
-          description: Conflict — vehicle already booked for overlapping dates or inactive
-        "422":
-          description: Input validation error (e.g., end_date <= start_date)
-
+                $ref: '#/components/schemas/BlockedDate'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/vehicles/{vehicle_id}/blocked-dates/{block_id}:
+    delete:
+      tags:
+      - Vehicles
+      summary: Delete Vehicle Blocked Date Endpoint
+      description: Remove a host-blocked unavailability range from a vehicle.
+      operationId: delete_vehicle_blocked_date_endpoint_api_v1_vehicles__vehicle_id__blocked_dates__block_id__delete
+      parameters:
+      - name: vehicle_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: Vehicle Id
+      - name: block_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: Block Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+                title: Response Delete Vehicle Blocked Date Endpoint Api V1 Vehicles  Vehicle
+                  Id  Blocked Dates  Block Id  Delete
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/vehicles/{vehicle_id}/reviews:
+    get:
+      tags:
+      - Reviews
+      summary: Get Vehicle Reviews Endpoint
+      description: Return all post-trip renter reviews for a vehicle.
+      operationId: get_vehicle_reviews_endpoint_api_v1_vehicles__vehicle_id__reviews_get
+      parameters:
+      - name: vehicle_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: Vehicle Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Review'
+                title: Response Get Vehicle Reviews Endpoint Api V1 Vehicles  Vehicle
+                  Id  Reviews Get
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/bookings:
+    post:
+      tags:
+      - Bookings
+      summary: Create Booking Endpoint
+      description: Create a booking with date/conflict checks, driver's license check,
+        and mock payment persistence.
+      operationId: create_booking_endpoint_api_v1_bookings_post
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BookingCreate'
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Booking'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+    get:
+      tags:
+      - Bookings
+      summary: Get Bookings
+      description: List bookings filtered by renter, vehicle, owner, or status (with
+        unread chat counts).
+      operationId: get_bookings_api_v1_bookings_get
+      parameters:
+      - name: renter_id
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          description: Filter by renter user_id
+          title: Renter Id
+        description: Filter by renter user_id
+      - name: vehicle_id
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          description: Filter by vehicle_id
+          title: Vehicle Id
+        description: Filter by vehicle_id
+      - name: owner_id
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          description: Filter by vehicle owner user_id
+          title: Owner Id
+        description: Filter by vehicle owner user_id
+      - name: status
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          description: Filter by status (PENDING, CONFIRMED, CANCELLED, COMPLETED)
+          title: Status
+        description: Filter by status (PENDING, CONFIRMED, CANCELLED, COMPLETED)
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Booking'
+                title: Response Get Bookings Api V1 Bookings Get
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
   /api/v1/bookings/{booking_id}:
     get:
-      tags: [Bookings]
-      summary: Get booking details by ID
+      tags:
+      - Bookings
+      summary: Get Booking
+      description: Inspect a specific booking by ID.
+      operationId: get_booking_api_v1_bookings__booking_id__get
       parameters:
-        - name: booking_id
-          in: path
-          required: true
-          schema:
-            type: integer
-            example: 9012
+      - name: booking_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: Booking Id
       responses:
-        "200":
-          description: Booking details
+        '200':
+          description: Successful Response
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Booking"
-        "404":
-          description: Booking not found
+                $ref: '#/components/schemas/Booking'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
     patch:
-      tags: [Bookings]
-      summary: Approve (CONFIRMED), cancel (CANCELLED), or complete (COMPLETED) a booking
-      security:
-        - bearerAuth: []
-        - cookieAuth: []
+      tags:
+      - Bookings
+      summary: Update Booking Status Endpoint
+      description: Approve (CONFIRMED), cancel (CANCELLED with 24h refund policy),
+        or complete (COMPLETED) a booking.
+      operationId: update_booking_status_endpoint_api_v1_bookings__booking_id__patch
       parameters:
-        - name: booking_id
-          in: path
-          required: true
-          schema:
-            type: integer
-            example: 9012
+      - name: booking_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: Booking Id
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/BookingStatusUpdate"
+              $ref: '#/components/schemas/BookingStatusUpdate'
       responses:
-        "200":
-          description: Updated booking status
+        '200':
+          description: Successful Response
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Booking"
-        "403":
-          description: Forbidden role or ownership mismatch
-        "404":
-          description: Booking not found
-        "409":
-          description: Invalid status transition
-
+                $ref: '#/components/schemas/Booking'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/bookings/{booking_id}/review:
+    post:
+      tags:
+      - Reviews
+      summary: Create Booking Review Endpoint
+      description: Submit a 1–5 star post-trip review for a COMPLETED booking.
+      operationId: create_booking_review_endpoint_api_v1_bookings__booking_id__review_post
+      parameters:
+      - name: booking_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: Booking Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReviewCreate'
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Review'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/notifications:
+    get:
+      tags:
+      - Notifications
+      summary: Get Notifications Endpoint
+      description: Return in-app notifications for the authenticated user.
+      operationId: get_notifications_endpoint_api_v1_notifications_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                items:
+                  $ref: '#/components/schemas/Notification'
+                type: array
+                title: Response Get Notifications Endpoint Api V1 Notifications Get
+  /api/v1/notifications/{notification_id}/read:
+    post:
+      tags:
+      - Notifications
+      summary: Mark Notification Read Endpoint
+      operationId: mark_notification_read_endpoint_api_v1_notifications__notification_id__read_post
+      parameters:
+      - name: notification_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: Notification Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+                title: Response Mark Notification Read Endpoint Api V1 Notifications  Notification
+                  Id  Read Post
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/notifications/read-all:
+    post:
+      tags:
+      - Notifications
+      summary: Mark All Notifications Read Endpoint
+      operationId: mark_all_notifications_read_endpoint_api_v1_notifications_read_all_post
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                additionalProperties: true
+                type: object
+                title: Response Mark All Notifications Read Endpoint Api V1 Notifications
+                  Read All Post
+  /api/v1/bookings/{booking_id}/messages:
+    get:
+      tags:
+      - Chat
+      summary: Get Booking Messages Endpoint
+      description: Retrieve 1-on-1 text chat messages between renter and host for
+        a booking.
+      operationId: get_booking_messages_endpoint_api_v1_bookings__booking_id__messages_get
+      parameters:
+      - name: booking_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: Booking Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Message'
+                title: Response Get Booking Messages Endpoint Api V1 Bookings  Booking
+                  Id  Messages Get
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+    post:
+      tags:
+      - Chat
+      summary: Post Booking Message Endpoint
+      description: Send a 1-on-1 text chat message on a requested or confirmed booking
+        (no push notifications).
+      operationId: post_booking_message_endpoint_api_v1_bookings__booking_id__messages_post
+      parameters:
+      - name: booking_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: Booking Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MessageCreate'
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Message'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/bookings/{booking_id}/handover:
+    get:
+      tags:
+      - Handover
+      summary: Get Booking Handover Endpoint
+      description: Retrieve in-person check-in and check-out handover protocol forms
+        for a booking.
+      operationId: get_booking_handover_endpoint_api_v1_bookings__booking_id__handover_get
+      parameters:
+      - name: booking_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: Booking Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BookingHandoverResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/bookings/{booking_id}/handover/{phase}:
+    put:
+      tags:
+      - Handover
+      summary: Update Booking Handover Endpoint
+      description: Save mileage, condition notes, check-in/check-out photos, license
+        check, and confirm handover.
+      operationId: update_booking_handover_endpoint_api_v1_bookings__booking_id__handover__phase__put
+      parameters:
+      - name: booking_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: Booking Id
+      - name: phase
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Phase
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/HandoverUpdate'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HandoverProtocol'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
   /api/v1/admin/stats:
     get:
-      tags: [Admin]
-      summary: Retrieve platform-wide KPIs (admin only)
-      security:
-        - bearerAuth: []
-        - cookieAuth: []
+      tags:
+      - Admin
+      summary: Admin Stats Endpoint
+      description: Return platform-wide KPIs (users, vehicles, bookings by status,
+        CHF volume & revenue).
+      operationId: admin_stats_endpoint_api_v1_admin_stats_get
       responses:
-        "200":
-          description: Platform KPIs
+        '200':
+          description: Successful Response
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/AdminStats"
-        "401":
-          description: Authentication required
-        "403":
-          description: Forbidden — admin role required
-
+                $ref: '#/components/schemas/AdminStats'
   /api/v1/admin/users:
     get:
-      tags: [Admin]
-      summary: List all users with vehicle and booking counts (admin only)
-      security:
-        - bearerAuth: []
-        - cookieAuth: []
+      tags:
+      - Admin
+      summary: Admin Users Endpoint
+      description: List all users with their vehicle and booking counts.
+      operationId: admin_users_endpoint_api_v1_admin_users_get
       responses:
-        "200":
-          description: All platform users
+        '200':
+          description: Successful Response
           content:
             application/json:
               schema:
-                type: array
                 items:
-                  $ref: "#/components/schemas/AdminUserView"
-        "401":
-          description: Authentication required
-        "403":
-          description: Forbidden — admin role required
-
+                  $ref: '#/components/schemas/AdminUserView'
+                type: array
+                title: Response Admin Users Endpoint Api V1 Admin Users Get
   /api/v1/admin/users/{user_id}:
     patch:
-      tags: [Admin]
-      summary: Update a user's role or active status (admin only)
-      security:
-        - bearerAuth: []
-        - cookieAuth: []
+      tags:
+      - Admin
+      summary: Admin Update User Endpoint
+      description: Update a user's role or active status.
+      operationId: admin_update_user_endpoint_api_v1_admin_users__user_id__patch
       parameters:
-        - name: user_id
-          in: path
-          required: true
-          schema:
-            type: integer
+      - name: user_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: User Id
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/AdminUserUpdate"
+              $ref: '#/components/schemas/AdminUserUpdate'
       responses:
-        "200":
-          description: Updated user
+        '200':
+          description: Successful Response
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/User"
-        "400":
-          description: Cannot demote or deactivate own admin account
-        "403":
-          description: Forbidden — admin role required
-        "404":
-          description: User not found
-
+                $ref: '#/components/schemas/User'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
   /api/v1/admin/vehicles:
     get:
-      tags: [Admin]
-      summary: List all vehicles platform-wide including inactive listings (admin only)
-      security:
-        - bearerAuth: []
-        - cookieAuth: []
+      tags:
+      - Admin
+      summary: Admin Vehicles Endpoint
+      description: List all vehicles platform-wide including inactive listings.
+      operationId: admin_vehicles_endpoint_api_v1_admin_vehicles_get
       responses:
-        "200":
-          description: All platform vehicles
+        '200':
+          description: Successful Response
           content:
             application/json:
               schema:
-                type: array
                 items:
-                  $ref: "#/components/schemas/Vehicle"
-        "403":
-          description: Forbidden — admin role required
-
+                  $ref: '#/components/schemas/Vehicle'
+                type: array
+                title: Response Admin Vehicles Endpoint Api V1 Admin Vehicles Get
   /api/v1/admin/vehicles/{vehicle_id}:
     patch:
-      tags: [Admin]
-      summary: Update or toggle active status of any vehicle (admin only)
-      security:
-        - bearerAuth: []
-        - cookieAuth: []
+      tags:
+      - Admin
+      summary: Admin Update Vehicle Endpoint
+      description: Toggle active status or update any vehicle platform-wide.
+      operationId: admin_update_vehicle_endpoint_api_v1_admin_vehicles__vehicle_id__patch
       parameters:
-        - name: vehicle_id
-          in: path
-          required: true
-          schema:
-            type: integer
+      - name: vehicle_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: Vehicle Id
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/VehicleUpdate"
+              $ref: '#/components/schemas/VehicleUpdate'
       responses:
-        "200":
-          description: Updated vehicle
+        '200':
+          description: Successful Response
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Vehicle"
-        "403":
-          description: Forbidden — admin role required
+                $ref: '#/components/schemas/Vehicle'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
     delete:
-      tags: [Admin]
-      summary: Delete a vehicle platform-wide (enforces Rule 5 active booking protection)
-      security:
-        - bearerAuth: []
-        - cookieAuth: []
+      tags:
+      - Admin
+      summary: Admin Delete Vehicle Endpoint
+      description: Delete a vehicle platform-wide (still respects Rule 5 active booking
+        protection).
+      operationId: admin_delete_vehicle_endpoint_api_v1_admin_vehicles__vehicle_id__delete
       parameters:
-        - name: vehicle_id
-          in: path
-          required: true
-          schema:
-            type: integer
+      - name: vehicle_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: Vehicle Id
       responses:
-        "200":
-          description: Vehicle deleted
-        "403":
-          description: Forbidden — admin role required
-        "409":
-          description: Conflict — vehicle has active bookings
-
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+                title: Response Admin Delete Vehicle Endpoint Api V1 Admin Vehicles  Vehicle
+                  Id  Delete
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
   /api/v1/admin/bookings:
     get:
-      tags: [Admin]
-      summary: List all bookings across all users (admin only)
-      security:
-        - bearerAuth: []
-        - cookieAuth: []
+      tags:
+      - Admin
+      summary: Admin Bookings Endpoint
+      description: List all bookings across all users with optional status filtering.
+      operationId: admin_bookings_endpoint_api_v1_admin_bookings_get
       parameters:
-        - name: status
-          in: query
-          required: false
-          schema:
-            type: string
-            enum: [PENDING, CONFIRMED, CANCELLED, COMPLETED]
+      - name: status
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Status
       responses:
-        "200":
-          description: All matching bookings
+        '200':
+          description: Successful Response
           content:
             application/json:
               schema:
                 type: array
                 items:
-                  $ref: "#/components/schemas/Booking"
-        "403":
-          description: Forbidden — admin role required
-
+                  $ref: '#/components/schemas/Booking'
+                title: Response Admin Bookings Endpoint Api V1 Admin Bookings Get
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
   /api/v1/admin/bookings/{booking_id}:
     patch:
-      tags: [Admin]
-      summary: Update any booking's status as an administrator
-      security:
-        - bearerAuth: []
-        - cookieAuth: []
+      tags:
+      - Admin
+      summary: Admin Update Booking Endpoint
+      description: Update any booking's status as an administrator.
+      operationId: admin_update_booking_endpoint_api_v1_admin_bookings__booking_id__patch
       parameters:
-        - name: booking_id
-          in: path
-          required: true
-          schema:
-            type: integer
+      - name: booking_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: Booking Id
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/BookingStatusUpdate"
+              $ref: '#/components/schemas/BookingStatusUpdate'
       responses:
-        "200":
-          description: Updated booking
+        '200':
+          description: Successful Response
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Booking"
-        "403":
-          description: Forbidden — admin role required
-        "409":
-          description: Invalid status transition
-
+                $ref: '#/components/schemas/Booking'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
   /api/v1/reset:
     post:
-      tags: [Development]
-      summary: Reset SQLite database (`data/easydrive.db`) to clean initial seed data
+      tags:
+      - Development
+      summary: Reset Demo Data
+      description: Reset `data/easydrive.db` back to the clean initial seed dataset
+        (including Admin & demo accounts).
+      operationId: reset_demo_data_api_v1_reset_post
       responses:
-        "200":
-          description: Database reset completed
-
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                additionalProperties: true
+                type: object
+                title: Response Reset Demo Data Api V1 Reset Post
 components:
-  securitySchemes:
-    bearerAuth:
-      type: http
-      scheme: bearer
-    cookieAuth:
-      type: apiKey
-      in: cookie
-      name: easydrive_session
-
   schemas:
-    User:
-      type: object
-      required: [user_id, name, email, role, is_active]
-      properties:
-        user_id:
-          type: integer
-          example: 42
-        name:
-          type: string
-          example: Anna Keller
-        email:
-          type: string
-          example: anna.keller@example.ch
-        role:
-          type: string
-          enum: [renter, owner, admin]
-          example: renter
-        is_active:
-          type: boolean
-          example: true
-        created_at:
-          type: string
-          format: date-time
-          nullable: true
-
-    AdminUserView:
-      allOf:
-        - $ref: "#/components/schemas/User"
-        - type: object
-          properties:
-            vehicles_count:
-              type: integer
-            bookings_count:
-              type: integer
-
-    RegisterRequest:
-      type: object
-      required: [name, email, password]
-      properties:
-        name:
-          type: string
-          example: Sophie Brunner
-        email:
-          type: string
-          example: sophie.brunner@example.ch
-        password:
-          type: string
-          minLength: 6
-          example: securepass123
-        role:
-          type: string
-          enum: [renter, owner]
-          default: renter
-
-    LoginRequest:
-      type: object
-      required: [email, password]
-      properties:
-        email:
-          type: string
-          example: anna.keller@example.ch
-        password:
-          type: string
-          example: renter123
-
-    AuthResponse:
-      type: object
-      required: [access_token, token_type, user]
-      properties:
-        access_token:
-          type: string
-        token_type:
-          type: string
-          example: bearer
-        user:
-          $ref: "#/components/schemas/User"
-
-    AdminUserUpdate:
-      type: object
-      properties:
-        role:
-          type: string
-          enum: [renter, owner, admin]
-        is_active:
-          type: boolean
-        name:
-          type: string
-
     AdminStats:
-      type: object
       properties:
         total_users:
           type: integer
+          title: Total Users
         active_users:
           type: integer
+          title: Active Users
         users_by_role:
-          type: object
           additionalProperties:
             type: integer
+          type: object
+          title: Users By Role
         total_vehicles:
           type: integer
+          title: Total Vehicles
         active_vehicles:
           type: integer
+          title: Active Vehicles
         inactive_vehicles:
           type: integer
+          title: Inactive Vehicles
         total_bookings:
           type: integer
+          title: Total Bookings
         bookings_by_status:
-          type: object
           additionalProperties:
             type: integer
+          type: object
+          title: Bookings By Status
         confirmed_revenue_chf:
           type: number
-          format: float
+          title: Confirmed Revenue Chf
         total_volume_chf:
           type: number
-          format: float
-
-    VehicleCreate:
+          title: Total Volume Chf
+          default: 0.0
       type: object
-      required: [make, model, year, license_plate, location, daily_rate_chf]
+      required:
+      - total_users
+      - active_users
+      - users_by_role
+      - total_vehicles
+      - active_vehicles
+      - inactive_vehicles
+      - total_bookings
+      - bookings_by_status
+      - confirmed_revenue_chf
+      title: AdminStats
+    AdminUserUpdate:
+      properties:
+        role:
+          anyOf:
+          - type: string
+            enum:
+            - user
+            - admin
+          - type: 'null'
+          title: Role
+        is_active:
+          anyOf:
+          - type: boolean
+          - type: 'null'
+          title: Is Active
+        name:
+          anyOf:
+          - type: string
+            maxLength: 100
+            minLength: 2
+          - type: 'null'
+          title: Name
+      type: object
+      title: AdminUserUpdate
+    AdminUserView:
+      properties:
+        user_id:
+          type: integer
+          title: User Id
+        name:
+          type: string
+          title: Name
+        email:
+          type: string
+          title: Email
+        role:
+          type: string
+          enum:
+          - user
+          - admin
+          title: Role
+          default: user
+        is_active:
+          type: boolean
+          title: Is Active
+          default: true
+        drivers_license_number:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Drivers License Number
+        drivers_license_image:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Drivers License Image
+        has_drivers_license:
+          type: boolean
+          title: Has Drivers License
+          default: false
+        created_at:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Created At
+        vehicles_count:
+          type: integer
+          title: Vehicles Count
+          default: 0
+        bookings_count:
+          type: integer
+          title: Bookings Count
+          default: 0
+      type: object
+      required:
+      - user_id
+      - name
+      - email
+      title: AdminUserView
+    AuthResponse:
+      properties:
+        access_token:
+          type: string
+          title: Access Token
+        token_type:
+          type: string
+          title: Token Type
+          default: bearer
+        user:
+          $ref: '#/components/schemas/User'
+      type: object
+      required:
+      - access_token
+      - user
+      title: AuthResponse
+    BlockedDate:
+      properties:
+        block_id:
+          type: integer
+          title: Block Id
+        vehicle_id:
+          type: integer
+          title: Vehicle Id
+        start_date:
+          type: string
+          format: date
+          title: Start Date
+        end_date:
+          type: string
+          format: date
+          title: End Date
+        reason:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Reason
+        created_at:
+          type: string
+          title: Created At
+      type: object
+      required:
+      - block_id
+      - vehicle_id
+      - start_date
+      - end_date
+      - created_at
+      title: BlockedDate
+    BlockedDateCreate:
+      properties:
+        start_date:
+          type: string
+          format: date
+          title: Start Date
+          description: First blocked day (YYYY-MM-DD)
+        end_date:
+          type: string
+          format: date
+          title: End Date
+          description: End of blocked range (YYYY-MM-DD)
+        reason:
+          anyOf:
+          - type: string
+            maxLength: 160
+          - type: 'null'
+          title: Reason
+          default: Host unavailable
+      type: object
+      required:
+      - start_date
+      - end_date
+      title: BlockedDateCreate
+    BookedRange:
+      properties:
+        booking_id:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Booking Id
+        block_id:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Block Id
+        start_date:
+          type: string
+          format: date
+          title: Start Date
+        end_date:
+          type: string
+          format: date
+          title: End Date
+        status:
+          type: string
+          title: Status
+        reason:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Reason
+      type: object
+      required:
+      - start_date
+      - end_date
+      - status
+      title: BookedRange
+    Booking:
+      properties:
+        booking_id:
+          type: integer
+          title: Booking Id
+        vehicle_id:
+          type: integer
+          title: Vehicle Id
+        renter_id:
+          type: integer
+          title: Renter Id
+        start_date:
+          type: string
+          format: date
+          title: Start Date
+        end_date:
+          type: string
+          format: date
+          title: End Date
+        rental_days:
+          type: integer
+          title: Rental Days
+        total_price_chf:
+          type: number
+          title: Total Price Chf
+        status:
+          type: string
+          enum:
+          - PENDING
+          - CONFIRMED
+          - CANCELLED
+          - COMPLETED
+          title: Status
+        notes:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Notes
+        drivers_license_number:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Drivers License Number
+        drivers_license_image:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Drivers License Image
+        payment_cardholder:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Payment Cardholder
+        payment_card_number:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Payment Card Number
+        payment_expiry:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Payment Expiry
+        payment_cvc:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Payment Cvc
+        payment_status:
+          type: string
+          enum:
+          - UNPAID
+          - PAID
+          - REFUNDED
+          - PARTIAL_REFUND
+          title: Payment Status
+          default: PAID
+        refund_amount_chf:
+          type: number
+          title: Refund Amount Chf
+          default: 0.0
+        cancellation_policy_applied:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Cancellation Policy Applied
+        cancelled_at:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Cancelled At
+        created_at:
+          type: string
+          title: Created At
+        vehicle_name:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Vehicle Name
+        vehicle_location:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Vehicle Location
+        owner_id:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Owner Id
+        owner_name:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Owner Name
+        renter_name:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Renter Name
+        renter_email:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Renter Email
+        messages_count:
+          type: integer
+          title: Messages Count
+          default: 0
+        unread_messages_count:
+          type: integer
+          title: Unread Messages Count
+          default: 0
+        has_review:
+          type: boolean
+          title: Has Review
+          default: false
+        handover_checkin_confirmed:
+          type: boolean
+          title: Handover Checkin Confirmed
+          default: false
+        handover_checkout_confirmed:
+          type: boolean
+          title: Handover Checkout Confirmed
+          default: false
+      type: object
+      required:
+      - booking_id
+      - vehicle_id
+      - renter_id
+      - start_date
+      - end_date
+      - rental_days
+      - total_price_chf
+      - status
+      - created_at
+      title: Booking
+    BookingCreate:
+      properties:
+        vehicle_id:
+          type: integer
+          title: Vehicle Id
+          description: Target vehicle ID to rent
+        renter_id:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Renter Id
+          description: Renter user ID (auto-filled from authenticated session when
+            omitted)
+        start_date:
+          type: string
+          format: date
+          title: Start Date
+          description: Start date of rental (YYYY-MM-DD)
+        end_date:
+          type: string
+          format: date
+          title: End Date
+          description: End date of rental (YYYY-MM-DD)
+        notes:
+          anyOf:
+          - type: string
+            maxLength: 500
+          - type: 'null'
+          title: Notes
+        drivers_license_number:
+          anyOf:
+          - type: string
+            maxLength: 80
+          - type: 'null'
+          title: Drivers License Number
+        drivers_license_image:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Drivers License Image
+        save_license_to_profile:
+          type: boolean
+          title: Save License To Profile
+          description: If true and a license is provided at checkout, also save it
+            to the user's profile.
+          default: false
+        payment_cardholder:
+          anyOf:
+          - type: string
+            maxLength: 120
+          - type: 'null'
+          title: Payment Cardholder
+        payment_card_number:
+          anyOf:
+          - type: string
+            maxLength: 60
+          - type: 'null'
+          title: Payment Card Number
+        payment_expiry:
+          anyOf:
+          - type: string
+            maxLength: 20
+          - type: 'null'
+          title: Payment Expiry
+        payment_cvc:
+          anyOf:
+          - type: string
+            maxLength: 10
+          - type: 'null'
+          title: Payment Cvc
+      type: object
+      required:
+      - vehicle_id
+      - start_date
+      - end_date
+      title: BookingCreate
+    BookingHandoverResponse:
+      properties:
+        booking_id:
+          type: integer
+          title: Booking Id
+        booking_status:
+          type: string
+          enum:
+          - PENDING
+          - CONFIRMED
+          - CANCELLED
+          - COMPLETED
+          title: Booking Status
+        vehicle_name:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Vehicle Name
+        renter_id:
+          type: integer
+          title: Renter Id
+        renter_name:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Renter Name
+        owner_id:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Owner Id
+        owner_name:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Owner Name
+        renter_drivers_license_number:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Renter Drivers License Number
+        renter_drivers_license_image:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Renter Drivers License Image
+        check_in:
+          $ref: '#/components/schemas/HandoverProtocol'
+        check_out:
+          $ref: '#/components/schemas/HandoverProtocol'
+      type: object
+      required:
+      - booking_id
+      - booking_status
+      - renter_id
+      - check_in
+      - check_out
+      title: BookingHandoverResponse
+    BookingStatusUpdate:
+      properties:
+        status:
+          type: string
+          enum:
+          - PENDING
+          - CONFIRMED
+          - CANCELLED
+          - COMPLETED
+          title: Status
+          description: New booking status (CONFIRMED, CANCELLED, or COMPLETED)
+      type: object
+      required:
+      - status
+      title: BookingStatusUpdate
+    HTTPValidationError:
+      properties:
+        detail:
+          items:
+            $ref: '#/components/schemas/ValidationError'
+          type: array
+          title: Detail
+      type: object
+      title: HTTPValidationError
+    HandoverPhoto:
+      properties:
+        photo_id:
+          type: string
+          title: Photo Id
+        label:
+          type: string
+          title: Label
+        image_data:
+          type: string
+          title: Image Data
+        uploaded_by_id:
+          type: integer
+          title: Uploaded By Id
+        uploaded_by_name:
+          type: string
+          title: Uploaded By Name
+        uploaded_by_party:
+          type: string
+          title: Uploaded By Party
+        created_at:
+          type: string
+          title: Created At
+      type: object
+      required:
+      - photo_id
+      - label
+      - image_data
+      - uploaded_by_id
+      - uploaded_by_name
+      - uploaded_by_party
+      - created_at
+      title: HandoverPhoto
+    HandoverPhotoInput:
+      properties:
+        label:
+          type: string
+          maxLength: 120
+          title: Label
+          default: Condition photo
+        image_data:
+          type: string
+          minLength: 10
+          title: Image Data
+          description: Base64 data URL or image URL
+      type: object
+      required:
+      - image_data
+      title: HandoverPhotoInput
+    HandoverProtocol:
+      properties:
+        booking_id:
+          type: integer
+          title: Booking Id
+        phase:
+          type: string
+          enum:
+          - CHECK_IN
+          - CHECK_OUT
+          title: Phase
+        mileage_km:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Mileage Km
+        condition_notes:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Condition Notes
+        license_checked_by_host:
+          type: boolean
+          title: License Checked By Host
+          default: false
+        photos:
+          items:
+            $ref: '#/components/schemas/HandoverPhoto'
+          type: array
+          title: Photos
+        renter_confirmed:
+          type: boolean
+          title: Renter Confirmed
+          default: false
+        renter_confirmed_at:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Renter Confirmed At
+        host_confirmed:
+          type: boolean
+          title: Host Confirmed
+          default: false
+        host_confirmed_at:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Host Confirmed At
+        both_confirmed:
+          type: boolean
+          title: Both Confirmed
+          default: false
+        updated_at:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Updated At
+      type: object
+      required:
+      - booking_id
+      - phase
+      title: HandoverProtocol
+    HandoverUpdate:
+      properties:
+        mileage_km:
+          anyOf:
+          - type: integer
+            maximum: 2000000.0
+            minimum: 0.0
+          - type: 'null'
+          title: Mileage Km
+        condition_notes:
+          anyOf:
+          - type: string
+            maxLength: 1000
+          - type: 'null'
+          title: Condition Notes
+        license_checked_by_host:
+          anyOf:
+          - type: boolean
+          - type: 'null'
+          title: License Checked By Host
+        new_photos:
+          items:
+            $ref: '#/components/schemas/HandoverPhotoInput'
+          type: array
+          title: New Photos
+        confirm:
+          type: boolean
+          title: Confirm
+          description: Set true when the current party (renter or host) clicks Confirm
+            Handover.
+          default: false
+      type: object
+      title: HandoverUpdate
+    LoginRequest:
+      properties:
+        email:
+          type: string
+          maxLength: 120
+          minLength: 3
+          title: Email
+          examples:
+          - anna.keller@example.ch
+        password:
+          type: string
+          maxLength: 128
+          minLength: 1
+          title: Password
+          examples:
+          - renter123
+      type: object
+      required:
+      - email
+      - password
+      title: LoginRequest
+    Message:
+      properties:
+        message_id:
+          type: integer
+          title: Message Id
+        booking_id:
+          type: integer
+          title: Booking Id
+        sender_id:
+          type: integer
+          title: Sender Id
+        sender_name:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Sender Name
+        sender_party:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Sender Party
+        content:
+          type: string
+          title: Content
+        created_at:
+          type: string
+          title: Created At
+      type: object
+      required:
+      - message_id
+      - booking_id
+      - sender_id
+      - content
+      - created_at
+      title: Message
+    MessageCreate:
+      properties:
+        content:
+          type: string
+          maxLength: 1000
+          minLength: 1
+          title: Content
+          description: Chat message text
+      type: object
+      required:
+      - content
+      title: MessageCreate
+    Notification:
+      properties:
+        notification_id:
+          type: integer
+          title: Notification Id
+        user_id:
+          type: integer
+          title: User Id
+        type:
+          type: string
+          title: Type
+        title:
+          type: string
+          title: Title
+        message:
+          type: string
+          title: Message
+        booking_id:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Booking Id
+        is_read:
+          type: boolean
+          title: Is Read
+          default: false
+        created_at:
+          type: string
+          title: Created At
+      type: object
+      required:
+      - notification_id
+      - user_id
+      - type
+      - title
+      - message
+      - created_at
+      title: Notification
+    ProfileUpdate:
+      properties:
+        name:
+          anyOf:
+          - type: string
+            maxLength: 100
+            minLength: 2
+          - type: 'null'
+          title: Name
+        drivers_license_number:
+          anyOf:
+          - type: string
+            maxLength: 80
+          - type: 'null'
+          title: Drivers License Number
+        drivers_license_image:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Drivers License Image
+      type: object
+      title: ProfileUpdate
+    RegisterRequest:
+      properties:
+        name:
+          type: string
+          maxLength: 100
+          minLength: 2
+          title: Name
+          examples:
+          - Sophie Brunner
+        email:
+          type: string
+          maxLength: 120
+          minLength: 5
+          title: Email
+          examples:
+          - sophie.brunner@example.ch
+        password:
+          type: string
+          maxLength: 128
+          minLength: 6
+          title: Password
+          examples:
+          - securepass123
+        drivers_license_number:
+          anyOf:
+          - type: string
+            maxLength: 80
+          - type: 'null'
+          title: Drivers License Number
+          description: Optional driver's license number (can also be added later in
+            profile or during checkout)
+        drivers_license_image:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Drivers License Image
+          description: Optional base64 data URL of driver's license photo
+      type: object
+      required:
+      - name
+      - email
+      - password
+      title: RegisterRequest
+    Review:
+      properties:
+        review_id:
+          type: integer
+          title: Review Id
+        booking_id:
+          type: integer
+          title: Booking Id
+        vehicle_id:
+          type: integer
+          title: Vehicle Id
+        renter_id:
+          type: integer
+          title: Renter Id
+        renter_name:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Renter Name
+        rating:
+          type: integer
+          title: Rating
+        comment:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Comment
+        created_at:
+          type: string
+          title: Created At
+      type: object
+      required:
+      - review_id
+      - booking_id
+      - vehicle_id
+      - renter_id
+      - rating
+      - created_at
+      title: Review
+    ReviewCreate:
+      properties:
+        rating:
+          type: integer
+          maximum: 5.0
+          minimum: 1.0
+          title: Rating
+          description: Star rating from 1 to 5
+        comment:
+          anyOf:
+          - type: string
+            maxLength: 800
+          - type: 'null'
+          title: Comment
+      type: object
+      required:
+      - rating
+      title: ReviewCreate
+    User:
+      properties:
+        user_id:
+          type: integer
+          title: User Id
+        name:
+          type: string
+          title: Name
+        email:
+          type: string
+          title: Email
+        role:
+          type: string
+          enum:
+          - user
+          - admin
+          title: Role
+          default: user
+        is_active:
+          type: boolean
+          title: Is Active
+          default: true
+        drivers_license_number:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Drivers License Number
+        drivers_license_image:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Drivers License Image
+        has_drivers_license:
+          type: boolean
+          title: Has Drivers License
+          default: false
+        created_at:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Created At
+      type: object
+      required:
+      - user_id
+      - name
+      - email
+      title: User
+    ValidationError:
+      properties:
+        loc:
+          items:
+            anyOf:
+            - type: string
+            - type: integer
+          type: array
+          title: Location
+        msg:
+          type: string
+          title: Message
+        type:
+          type: string
+          title: Error Type
+        input:
+          title: Input
+        ctx:
+          type: object
+          title: Context
+      type: object
+      required:
+      - loc
+      - msg
+      - type
+      title: ValidationError
+    Vehicle:
       properties:
         owner_id:
           type: integer
-          nullable: true
-          example: 12
+          title: Owner Id
         make:
           type: string
-          example: VW
+          maxLength: 60
+          minLength: 1
+          title: Make
+          examples:
+          - VW
         model:
           type: string
-          example: ID.3 Pro
+          maxLength: 80
+          minLength: 1
+          title: Model
+          examples:
+          - ID.3 Pro
         year:
           type: integer
-          example: 2024
+          maximum: 2030.0
+          minimum: 1990.0
+          title: Year
+          examples:
+          - 2024
         license_plate:
           type: string
-          example: BS-48291
+          maxLength: 20
+          minLength: 3
+          title: License Plate
+          examples:
+          - BS-48291
         location:
           type: string
-          example: Basel
+          maxLength: 80
+          minLength: 2
+          title: Location
+          examples:
+          - Basel
+        pickup_address:
+          anyOf:
+          - type: string
+            maxLength: 160
+          - type: 'null'
+          title: Pickup Address
+          examples:
+          - Centralbahnplatz 1, 4051 Basel
+        latitude:
+          anyOf:
+          - type: number
+            maximum: 90.0
+            minimum: -90.0
+          - type: 'null'
+          title: Latitude
+          description: Vehicle pickup latitude
+        longitude:
+          anyOf:
+          - type: number
+            maximum: 180.0
+            minimum: -180.0
+          - type: 'null'
+          title: Longitude
+          description: Vehicle pickup longitude
         category:
           type: string
-          enum: [compact, sedan, wagon, suv, van, luxury]
-          default: sedan
+          maxLength: 40
+          minLength: 2
+          title: Category
+          description: Vehicle category (e.g., Electric, SUV, Convertible, Combi,
+            Sports, Compact)
+          default: Compact
         transmission:
           type: string
-          enum: [automatic, manual]
+          enum:
+          - automatic
+          - manual
+          title: Transmission
           default: automatic
         fuel_type:
           type: string
-          enum: [electric, hybrid, petrol, diesel]
+          enum:
+          - electric
+          - hybrid
+          - petrol
+          - diesel
+          title: Fuel Type
           default: electric
         seats:
           type: integer
+          maximum: 9.0
+          minimum: 1.0
+          title: Seats
           default: 5
         daily_rate_chf:
           type: number
-          format: float
-          example: 75.0
+          exclusiveMinimum: 0.0
+          title: Daily Rate Chf
+          description: Daily rental rate in CHF (must be > 0)
         is_active:
           type: boolean
+          title: Is Active
           default: true
-        description:
-          type: string
-          nullable: true
-
-    VehicleUpdate:
-      type: object
-      properties:
-        make:
-          type: string
-        model:
-          type: string
-        year:
-          type: integer
-        license_plate:
-          type: string
-        location:
-          type: string
-          example: Basel
-        category:
-          type: string
-          enum: [compact, sedan, wagon, suv, van, luxury]
-        transmission:
-          type: string
-          enum: [automatic, manual]
-        fuel_type:
-          type: string
-          enum: [electric, hybrid, petrol, diesel]
-        seats:
-          type: integer
-        daily_rate_chf:
+        rating:
           type: number
-          format: float
-          example: 85.0
-        is_active:
-          type: boolean
-          example: true
+          maximum: 5.0
+          minimum: 1.0
+          title: Rating
+          default: 5.0
+        image_url:
+          anyOf:
+          - type: string
+            maxLength: 2500000
+          - type: 'null'
+          title: Image Url
+        photos:
+          items:
+            type: string
+          type: array
+          title: Photos
+          description: Gallery of vehicle photo URLs or data URLs
         description:
-          type: string
-          nullable: true
-
-    Vehicle:
-      allOf:
-        - $ref: "#/components/schemas/VehicleCreate"
-        - type: object
-          required: [vehicle_id, owner_id]
-          properties:
-            vehicle_id:
-              type: integer
-              example: 105
-            owner_name:
-              type: string
-              nullable: true
-            active_bookings_count:
-              type: integer
-              nullable: true
-
-    BookedRange:
-      type: object
-      required: [booking_id, start_date, end_date, status]
-      properties:
-        booking_id:
-          type: integer
-        start_date:
-          type: string
-          format: date
-        end_date:
-          type: string
-          format: date
-        status:
-          type: string
-          enum: [PENDING, CONFIRMED, CANCELLED, COMPLETED]
-
-    BookingCreate:
-      type: object
-      required: [vehicle_id, start_date, end_date]
-      properties:
+          anyOf:
+          - type: string
+            maxLength: 600
+          - type: 'null'
+          title: Description
         vehicle_id:
           type: integer
-          example: 105
-        renter_id:
+          title: Vehicle Id
+        owner_name:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Owner Name
+        active_bookings_count:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Active Bookings Count
+        reviews_count:
           type: integer
-          nullable: true
-          example: 42
-        start_date:
-          type: string
-          format: date
-          example: "2026-12-10"
-        end_date:
-          type: string
-          format: date
-          example: "2026-12-12"
-        notes:
-          type: string
-          nullable: true
-          example: Weekend trip, pickup at 09:00.
-
-    BookingStatusUpdate:
-      type: object
-      required: [status]
-      properties:
-        status:
-          type: string
-          enum: [PENDING, CONFIRMED, CANCELLED, COMPLETED]
-          example: CONFIRMED
-
-    Booking:
+          title: Reviews Count
+          default: 0
       type: object
       required:
-        - booking_id
-        - vehicle_id
-        - renter_id
-        - start_date
-        - end_date
-        - rental_days
-        - total_price_chf
-        - status
-        - created_at
+      - owner_id
+      - make
+      - model
+      - year
+      - license_plate
+      - location
+      - daily_rate_chf
+      - vehicle_id
+      title: Vehicle
+    VehicleCreate:
       properties:
-        booking_id:
-          type: integer
-          example: 9012
-        vehicle_id:
-          type: integer
-          example: 105
-        renter_id:
-          type: integer
-          example: 42
-        start_date:
-          type: string
-          format: date
-          example: "2026-12-10"
-        end_date:
-          type: string
-          format: date
-          example: "2026-12-12"
-        rental_days:
-          type: integer
-          example: 2
-        total_price_chf:
-          type: number
-          format: float
-          example: 150.0
-        status:
-          type: string
-          enum: [PENDING, CONFIRMED, CANCELLED, COMPLETED]
-          example: PENDING
-        notes:
-          type: string
-          nullable: true
-          example: Weekend trip, pickup at 09:00.
-        created_at:
-          type: string
-          format: date-time
-          example: "2026-11-16T10:30:00Z"
-        vehicle_name:
-          type: string
-          nullable: true
-        vehicle_location:
-          type: string
-          nullable: true
         owner_id:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Owner Id
+          description: ID of the vehicle owner (User.user_id)
+        make:
+          type: string
+          maxLength: 60
+          minLength: 1
+          title: Make
+          examples:
+          - VW
+        model:
+          type: string
+          maxLength: 80
+          minLength: 1
+          title: Model
+          examples:
+          - ID.3 Pro
+        year:
           type: integer
-          nullable: true
-        owner_name:
+          maximum: 2030.0
+          minimum: 1990.0
+          title: Year
+          examples:
+          - 2024
+        license_plate:
           type: string
-          nullable: true
-        renter_name:
+          maxLength: 20
+          minLength: 3
+          title: License Plate
+          examples:
+          - BS-48291
+        location:
           type: string
-          nullable: true
-        renter_email:
+          maxLength: 80
+          minLength: 2
+          title: Location
+          examples:
+          - Basel
+        pickup_address:
+          anyOf:
+          - type: string
+            maxLength: 160
+          - type: 'null'
+          title: Pickup Address
+          examples:
+          - Centralbahnplatz 1, 4051 Basel
+        latitude:
+          anyOf:
+          - type: number
+            maximum: 90.0
+            minimum: -90.0
+          - type: 'null'
+          title: Latitude
+          description: Vehicle pickup latitude
+        longitude:
+          anyOf:
+          - type: number
+            maximum: 180.0
+            minimum: -180.0
+          - type: 'null'
+          title: Longitude
+          description: Vehicle pickup longitude
+        category:
           type: string
-          nullable: true
+          maxLength: 40
+          minLength: 2
+          title: Category
+          description: Vehicle category (e.g., Electric, SUV, Convertible, Combi,
+            Sports, Compact)
+          default: Compact
+        transmission:
+          type: string
+          enum:
+          - automatic
+          - manual
+          title: Transmission
+          default: automatic
+        fuel_type:
+          type: string
+          enum:
+          - electric
+          - hybrid
+          - petrol
+          - diesel
+          title: Fuel Type
+          default: electric
+        seats:
+          type: integer
+          maximum: 9.0
+          minimum: 1.0
+          title: Seats
+          default: 5
+        daily_rate_chf:
+          type: number
+          exclusiveMinimum: 0.0
+          title: Daily Rate Chf
+          description: Daily rental rate in CHF (must be > 0)
+        is_active:
+          type: boolean
+          title: Is Active
+          default: true
+        rating:
+          type: number
+          maximum: 5.0
+          minimum: 1.0
+          title: Rating
+          default: 5.0
+        image_url:
+          anyOf:
+          - type: string
+            maxLength: 2500000
+          - type: 'null'
+          title: Image Url
+        photos:
+          items:
+            type: string
+          type: array
+          title: Photos
+          description: Gallery of vehicle photo URLs or data URLs
+        description:
+          anyOf:
+          - type: string
+            maxLength: 600
+          - type: 'null'
+          title: Description
+      type: object
+      required:
+      - make
+      - model
+      - year
+      - license_plate
+      - location
+      - daily_rate_chf
+      title: VehicleCreate
+    VehicleUpdate:
+      properties:
+        make:
+          anyOf:
+          - type: string
+            maxLength: 60
+            minLength: 1
+          - type: 'null'
+          title: Make
+        model:
+          anyOf:
+          - type: string
+            maxLength: 80
+            minLength: 1
+          - type: 'null'
+          title: Model
+        year:
+          anyOf:
+          - type: integer
+            maximum: 2030.0
+            minimum: 1990.0
+          - type: 'null'
+          title: Year
+        license_plate:
+          anyOf:
+          - type: string
+            maxLength: 20
+            minLength: 3
+          - type: 'null'
+          title: License Plate
+        location:
+          anyOf:
+          - type: string
+            maxLength: 80
+            minLength: 2
+          - type: 'null'
+          title: Location
+        pickup_address:
+          anyOf:
+          - type: string
+            maxLength: 160
+          - type: 'null'
+          title: Pickup Address
+        latitude:
+          anyOf:
+          - type: number
+            maximum: 90.0
+            minimum: -90.0
+          - type: 'null'
+          title: Latitude
+        longitude:
+          anyOf:
+          - type: number
+            maximum: 180.0
+            minimum: -180.0
+          - type: 'null'
+          title: Longitude
+        category:
+          anyOf:
+          - type: string
+            maxLength: 40
+            minLength: 2
+          - type: 'null'
+          title: Category
+        transmission:
+          anyOf:
+          - type: string
+            enum:
+            - automatic
+            - manual
+          - type: 'null'
+          title: Transmission
+        fuel_type:
+          anyOf:
+          - type: string
+            enum:
+            - electric
+            - hybrid
+            - petrol
+            - diesel
+          - type: 'null'
+          title: Fuel Type
+        seats:
+          anyOf:
+          - type: integer
+            maximum: 9.0
+            minimum: 1.0
+          - type: 'null'
+          title: Seats
+        daily_rate_chf:
+          anyOf:
+          - type: number
+            exclusiveMinimum: 0.0
+          - type: 'null'
+          title: Daily Rate Chf
+        is_active:
+          anyOf:
+          - type: boolean
+          - type: 'null'
+          title: Is Active
+        rating:
+          anyOf:
+          - type: number
+            maximum: 5.0
+            minimum: 1.0
+          - type: 'null'
+          title: Rating
+        image_url:
+          anyOf:
+          - type: string
+            maxLength: 2500000
+          - type: 'null'
+          title: Image Url
+        photos:
+          anyOf:
+          - items:
+              type: string
+            type: array
+          - type: 'null'
+          title: Photos
+        description:
+          anyOf:
+          - type: string
+            maxLength: 600
+          - type: 'null'
+          title: Description
+      type: object
+      title: VehicleUpdate

@@ -28,6 +28,17 @@ const state = {
   activeHandover: null,
   activeHandoverPhase: "CHECK_IN",
   pendingHandoverPhotos: [],
+  bookingStep: 1,
+  exploreMap: null,
+  exploreMarkers: new Map(),
+  detailMap: null,
+  detailMarker: null,
+  pickerMap: null,
+  pickerMarker: null,
+  modalPhotos: [],
+  modalPhotoIndex: 0,
+  calendarMonth: new Date(2026, 11, 1), // Dec 2026 default
+  vehicleFormPhotos: [],
 };
 
 // ---------------------------------------------------------------------------
@@ -237,6 +248,8 @@ function updateAuthUI() {
   if (state.user) {
     loggedOutEl.classList.add("hidden");
     loggedInEl.classList.remove("hidden");
+    const popSignedIn = document.getElementById("popover-signed-in-links");
+    if (popSignedIn) popSignedIn.classList.remove("hidden");
 
     document.getElementById("user-avatar").textContent = getInitials(state.user.name);
     document.getElementById("user-name").textContent = state.user.name;
@@ -261,12 +274,17 @@ function updateAuthUI() {
       demoSelect.value = "";
     }
     refreshRenterBadge();
+    loadNotifications();
   } else {
     loggedOutEl.classList.remove("hidden");
     loggedInEl.classList.add("hidden");
+    const popSignedIn = document.getElementById("popover-signed-in-links");
+    if (popSignedIn) popSignedIn.classList.add("hidden");
     adminNavBtn.classList.add("hidden");
     demoSelect.value = "guest";
     document.getElementById("nav-bookings-badge").classList.add("hidden");
+    const notifBadge = document.getElementById("notif-badge");
+    if (notifBadge) notifBadge.classList.add("hidden");
     if (state.activeView === "admin") {
       switchView("explore");
     }
@@ -521,10 +539,166 @@ function buildVehicleQueryParams() {
   return params;
 }
 
+// ---------------------------------------------------------------------------
+// Interactive Leaflet Maps (Airbnb-Style Explore Map + Car Pickup Map)
+// ---------------------------------------------------------------------------
+
+function initExploreMapIfNeeded() {
+  if (state.exploreMap || typeof L === "undefined") return;
+  const mapEl = document.getElementById("explore-map");
+  if (!mapEl) return;
+
+  state.exploreMap = L.map(mapEl, {
+    zoomControl: true,
+    scrollWheelZoom: false,
+  }).setView([47.45, 8.6], 7);
+
+  L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+    attribution: "&copy; OpenStreetMap contributors",
+    maxZoom: 19,
+  }).addTo(state.exploreMap);
+}
+
+function renderExploreMap(vehicles, days) {
+  initExploreMapIfNeeded();
+  if (!state.exploreMap || typeof L === "undefined") return;
+
+  // Clear existing pins
+  state.exploreMarkers.forEach((marker) => state.exploreMap.removeLayer(marker));
+  state.exploreMarkers.clear();
+
+  const bounds = [];
+  vehicles.forEach((v) => {
+    const lat = Number(v.latitude);
+    const lng = Number(v.longitude);
+    if (Number.isNaN(lat) || Number.isNaN(lng)) return;
+
+    const priceLabel =
+      days > 0 ? `CHF ${Math.round(Number(v.daily_rate_chf) * days)}` : `CHF ${Math.round(Number(v.daily_rate_chf))}`;
+
+    const icon = L.divIcon({
+      className: "price-pin-wrapper",
+      html: `<div class="price-pin" data-pin-id="${v.vehicle_id}">${priceLabel}</div>`,
+      iconSize: [74, 32],
+      iconAnchor: [37, 16],
+    });
+
+    const marker = L.marker([lat, lng], { icon }).addTo(state.exploreMap);
+    const popupHtml = `
+      <div class="map-popup-card">
+        ${v.image_url ? `<img class="map-popup-img" src="${escapeHtml(v.image_url)}" alt="${escapeHtml(v.make)} ${escapeHtml(v.model)}" />` : ""}
+        <div class="map-popup-body">
+          <p class="map-popup-title">${escapeHtml(v.make)} ${escapeHtml(v.model)}</p>
+          <p class="map-popup-addr">📍 ${escapeHtml(v.pickup_address || v.location)}</p>
+          <div class="map-popup-footer">
+            <strong>${formatCHF(v.daily_rate_chf)}/day</strong>
+            <button type="button" class="btn btn-primary btn-sm" data-popup-book="${v.vehicle_id}">Reserve</button>
+          </div>
+        </div>
+      </div>
+    `;
+    marker.bindPopup(popupHtml, { maxWidth: 250, closeButton: true });
+    marker.on("popupopen", (e) => {
+      const btn = e.popup.getElement()?.querySelector("[data-popup-book]");
+      if (btn) {
+        btn.addEventListener("click", () => {
+          state.exploreMap.closePopup();
+          openBookingDialog(Number(btn.dataset.popupBook));
+        });
+      }
+    });
+
+    state.exploreMarkers.set(v.vehicle_id, marker);
+    bounds.push([lat, lng]);
+  });
+
+  if (bounds.length === 1) {
+    state.exploreMap.setView(bounds[0], 14, { animate: true });
+  } else if (bounds.length > 1) {
+    state.exploreMap.fitBounds(bounds, { padding: [44, 44], maxZoom: 13 });
+  }
+
+  setTimeout(() => {
+    if (state.exploreMap) state.exploreMap.invalidateSize();
+  }, 120);
+}
+
+function highlightMapPin(vehicleId, isHighlighted) {
+  const marker = state.exploreMarkers.get(vehicleId);
+  if (!marker) return;
+  const el = marker.getElement()?.querySelector(".price-pin");
+  if (el) el.classList.toggle("active", isHighlighted);
+  if (isHighlighted && marker.setZIndexOffset) {
+    marker.setZIndexOffset(500);
+  } else if (marker.setZIndexOffset) {
+    marker.setZIndexOffset(0);
+  }
+}
+
+function renderVehicleDetailMap(vehicle) {
+  if (typeof L === "undefined") return;
+  const mapEl = document.getElementById("vehicle-detail-map");
+  if (!mapEl) return;
+
+  const lat = Number(vehicle.latitude || 47.5596);
+  const lng = Number(vehicle.longitude || 7.5886);
+
+  if (!state.detailMap) {
+    state.detailMap = L.map(mapEl, {
+      zoomControl: true,
+      scrollWheelZoom: false,
+    }).setView([lat, lng], 14);
+    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      attribution: "&copy; OpenStreetMap contributors",
+      maxZoom: 19,
+    }).addTo(state.detailMap);
+  } else {
+    state.detailMap.setView([lat, lng], 14);
+  }
+
+  if (state.detailMarker) {
+    state.detailMap.removeLayer(state.detailMarker);
+  }
+
+  const pinIcon = L.divIcon({
+    className: "price-pin-wrapper",
+    html: `<div class="price-pin active">🚗 ${escapeHtml(vehicle.make)}</div>`,
+    iconSize: [96, 32],
+    iconAnchor: [48, 16],
+  });
+
+  state.detailMarker = L.marker([lat, lng], { icon: pinIcon })
+    .addTo(state.detailMap)
+    .bindPopup(`<strong>${escapeHtml(vehicle.make)} ${escapeHtml(vehicle.model)}</strong><br/>${escapeHtml(vehicle.pickup_address || vehicle.location)}`);
+
+  setTimeout(() => {
+    if (state.detailMap) {
+      state.detailMap.invalidateSize();
+      state.detailMap.setView([lat, lng], 14);
+    }
+  }, 150);
+}
+
+function updateActiveFiltersIndicator() {
+  const ids = ["filter-q", "filter-location", "filter-category", "filter-fuel", "filter-transmission", "filter-seats", "filter-max-rate"];
+  const count = ids.reduce((acc, id) => acc + (document.getElementById(id)?.value.trim() ? 1 : 0), 0);
+  const badge = document.getElementById("active-filters-count");
+  if (badge) {
+    badge.textContent = String(count);
+    badge.classList.toggle("hidden", count === 0);
+  }
+
+  const selectedLoc = (document.getElementById("filter-location")?.value || "").toLowerCase();
+  document.querySelectorAll("[data-city-chip]").forEach((chip) => {
+    chip.classList.toggle("active", chip.dataset.cityChip.toLowerCase() === selectedLoc);
+  });
+}
+
 async function fetchAndRenderVehicles() {
   const grid = document.getElementById("vehicles-grid");
   const summary = document.getElementById("results-summary");
   const datesBadge = document.getElementById("active-dates-badge");
+  updateActiveFiltersIndicator();
 
   const { start_date, end_date } = state.searchDates;
   const days = calcDaysBetween(start_date, end_date);
@@ -543,16 +717,16 @@ async function fetchAndRenderVehicles() {
     state.vehicles = vehicles;
 
     summary.textContent =
-      vehicles.length === 1
-        ? "1 available vehicle matches your criteria"
-        : `${vehicles.length} available vehicles match your criteria`;
+      vehicles.length === 1 ? "1 car available" : `${vehicles.length} cars available`;
+
+    renderExploreMap(vehicles, days);
 
     if (vehicles.length === 0) {
       grid.innerHTML = `
         <div class="empty-state" style="grid-column: 1 / -1;">
-          <h3>No vehicles match your filters</h3>
-          <p>Try clearing some filters or selecting different travel dates.</p>
-          <button type="button" class="btn btn-outline" id="btn-inline-reset">Clear All Filters</button>
+          <h3>No cars match your filters</h3>
+          <p>Try selecting another city, clearing filters, or adjusting dates.</p>
+          <button type="button" class="btn btn-outline btn-sm" id="btn-inline-reset">Reset Filters</button>
         </div>
       `;
       const inlineBtn = document.getElementById("btn-inline-reset");
@@ -565,18 +739,17 @@ async function fetchAndRenderVehicles() {
         const art = vehicleIllustration(v.category, v.fuel_type);
         const totalLine =
           days > 0
-            ? `<span class="price-trip-total">${formatCHF(v.daily_rate_chf * days)} total (${days} ${days === 1 ? "day" : "days"})</span>`
-            : "";
+            ? `<span class="price-trip-total">${formatCHF(v.daily_rate_chf * days)} total</span>`
+            : `<span class="card-cta-hint">Reserve &rarr;</span>`;
         const isOwnCar = state.user && state.user.user_id === v.owner_id;
         const ratingVal = Number(v.rating || 5.0).toFixed(1);
         const mediaHtml = v.image_url
-          ? `<img src="${escapeHtml(v.image_url)}" alt="${escapeHtml(v.make)} ${escapeHtml(v.model)}" loading="lazy" onerror="this.remove(); this.parentElement.classList.remove('has-photo');" />`
+          ? `<img src="${escapeHtml(v.image_url)}" alt="${escapeHtml(v.make)} ${escapeHtml(v.model)}" loading="lazy" onerror="this.remove();" />`
           : art.svg;
         return `
-          <article class="vehicle-card">
-            <div class="vehicle-thumb ${v.image_url ? "has-photo" : ""}" style="background: ${art.bg};">
+          <article class="vehicle-card" tabindex="0" role="button" data-open-booking="${v.vehicle_id}" aria-label="Rent ${escapeHtml(v.make)} ${escapeHtml(v.model)} in ${escapeHtml(v.location)} for ${formatCHF(v.daily_rate_chf)} per day">
+            <div class="vehicle-thumb" style="background: ${art.bg};">
               <span class="thumb-badge">${v.rating >= 4.9 ? "Guest favorite" : escapeHtml(v.category)}</span>
-              <span class="thumb-plate">${escapeHtml(v.license_plate)}</span>
               ${mediaHtml}
             </div>
             <div class="vehicle-card-body">
@@ -585,23 +758,14 @@ async function fetchAndRenderVehicles() {
                 <span class="vehicle-rating">★ ${ratingVal}</span>
               </div>
               <p class="vehicle-meta-line">
-                ${escapeHtml(v.location)} · ${v.year} · Host: ${escapeHtml(v.owner_name || `User #${v.owner_id}`)}
-                ${isOwnCar ? " <strong>(Your listing)</strong>" : ""}
+                📍 ${escapeHtml(v.pickup_address || v.location)}${isOwnCar ? " · <strong>Your car</strong>" : ""}
               </p>
-              <div class="spec-pills">
-                <span class="spec-pill">${escapeHtml(v.category)}</span>
-                <span class="spec-pill">${escapeHtml(v.fuel_type)}</span>
-                <span class="spec-pill">${escapeHtml(v.transmission)}</span>
-                <span class="spec-pill">${v.seats} seats</span>
+              <div class="vehicle-specs-inline">
+                <span>${escapeHtml(v.category)}</span> · <span>${escapeHtml(v.transmission)}</span> · <span>${v.seats} seats</span>
               </div>
               <div class="vehicle-card-footer">
-                <div class="price-block">
-                  <span class="price-daily">${formatCHF(v.daily_rate_chf)} <span>/ day</span></span>
-                  ${totalLine}
-                </div>
-                <button class="btn btn-primary btn-sm" data-open-booking="${v.vehicle_id}">
-                  View &amp; Book
-                </button>
+                <span class="price-daily">${formatCHF(v.daily_rate_chf)} <span>/ day</span></span>
+                ${totalLine}
               </div>
             </div>
           </article>
@@ -609,8 +773,17 @@ async function fetchAndRenderVehicles() {
       })
       .join("");
 
-    grid.querySelectorAll("[data-open-booking]").forEach((btn) => {
-      btn.addEventListener("click", () => openBookingDialog(Number(btn.dataset.openBooking)));
+    grid.querySelectorAll("[data-open-booking]").forEach((card) => {
+      const vid = Number(card.dataset.openBooking);
+      card.addEventListener("click", () => openBookingDialog(vid));
+      card.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          openBookingDialog(vid);
+        }
+      });
+      card.addEventListener("mouseenter", () => highlightMapPin(vid, true));
+      card.addEventListener("mouseleave", () => highlightMapPin(vid, false));
     });
   } catch (err) {
     showToast(err.message, "error");
@@ -677,20 +850,50 @@ function configureCheckoutLicenseSection() {
   }
 }
 
+function setBookingStep(step) {
+  state.bookingStep = step;
+  const step1Pane = document.getElementById("bd-step-1");
+  const step2Pane = document.getElementById("bd-step-2");
+  const ind1 = document.getElementById("step-indicator-1");
+  const ind2 = document.getElementById("step-indicator-2");
+
+  if (step1Pane) step1Pane.classList.toggle("hidden", step !== 1);
+  if (step2Pane) step2Pane.classList.toggle("hidden", step !== 2);
+
+  if (ind1 && ind2) {
+    ind1.classList.toggle("active", step === 1);
+    ind1.classList.toggle("done", step === 2);
+    ind2.classList.toggle("active", step === 2);
+  }
+
+  if (step === 2) {
+    const startStr = document.getElementById("bd-start-date").value;
+    const endStr = document.getElementById("bd-end-date").value;
+    const days = calcDaysBetween(startStr, endStr);
+    const total = state.selectedVehicle && days > 0 ? days * Number(state.selectedVehicle.daily_rate_chf) : 0;
+    const datesEl = document.getElementById("bd-step2-dates");
+    const totalEl = document.getElementById("bd-step2-total");
+    if (datesEl) datesEl.textContent = `${startStr} → ${endStr} (${days} ${days === 1 ? "day" : "days"})`;
+    if (totalEl) totalEl.textContent = formatCHF(total);
+  }
+}
+
 async function openBookingDialog(vehicleId) {
   const dialog = document.getElementById("booking-dialog");
   hideAlert("bd-feedback");
   hideAlert("bd-overlap-warning");
 
-  // Reset between checkout form and success screen
+  // Reset between checkout form and success screen, always start at Step 1
   document.getElementById("bd-checkout-form-wrap").classList.remove("hidden");
   document.getElementById("bd-payment-success").classList.add("hidden");
   state.lastCreatedBooking = null;
+  setBookingStep(1);
 
   try {
-    const [vehicle, bookedRanges] = await Promise.all([
+    const [vehicle, bookedRanges, reviews] = await Promise.all([
       apiFetch(`/api/v1/vehicles/${vehicleId}`),
       apiFetch(`/api/v1/vehicles/${vehicleId}/availability`),
+      apiFetch(`/api/v1/vehicles/${vehicleId}/reviews`),
     ]);
 
     state.selectedVehicle = vehicle;
@@ -699,14 +902,23 @@ async function openBookingDialog(vehicleId) {
     document.getElementById("bd-vehicle-id").value = vehicle.vehicle_id;
     document.getElementById("bd-title").textContent = `${vehicle.make} ${vehicle.model} (${vehicle.year})`;
     document.getElementById("bd-subtitle").textContent =
-      `${vehicle.location} · Plate ${vehicle.license_plate} · Hosted by ${vehicle.owner_name || `User #${vehicle.owner_id}`}`;
+      `${vehicle.location} · Plate ${vehicle.license_plate} · Host: ${vehicle.owner_name || `User #${vehicle.owner_id}`}`;
 
-    const art = vehicleIllustration(vehicle.category, vehicle.fuel_type);
-    const banner = document.getElementById("bd-illustration");
-    banner.style.background = art.bg;
-    banner.innerHTML = vehicle.image_url
-      ? `<img src="${escapeHtml(vehicle.image_url)}" alt="${escapeHtml(vehicle.make)} ${escapeHtml(vehicle.model)}" onerror="this.remove();" />`
-      : art.svg;
+    const pickupEl = document.getElementById("bd-pickup-address");
+    if (pickupEl) pickupEl.textContent = vehicle.pickup_address || `City Center, ${vehicle.location}`;
+
+    // Multi-Photo Carousel
+    const gallery = Array.isArray(vehicle.photos) && vehicle.photos.length > 0
+      ? vehicle.photos
+      : vehicle.image_url
+      ? [vehicle.image_url]
+      : [];
+    state.modalPhotos = gallery;
+    state.modalPhotoIndex = 0;
+    renderModalPhotoCarousel(vehicle);
+
+    // Reviews section
+    renderVehicleReviews(reviews, vehicle.rating);
 
     document.getElementById("bd-description").textContent =
       vehicle.description || "Well-maintained peer-to-peer vehicle ready for Swiss road trips.";
@@ -715,19 +927,21 @@ async function openBookingDialog(vehicleId) {
       <div class="spec-cell"><span>Daily Rate</span><strong>${formatCHF(vehicle.daily_rate_chf)}</strong></div>
       <div class="spec-cell"><span>Category</span><strong style="text-transform:capitalize;">${escapeHtml(vehicle.category)}</strong></div>
       <div class="spec-cell"><span>Transmission</span><strong style="text-transform:capitalize;">${escapeHtml(vehicle.transmission)}</strong></div>
-      <div class="spec-cell"><span>Fuel Type</span><strong style="text-transform:capitalize;">${escapeHtml(vehicle.fuel_type)}</strong></div>
-      <div class="spec-cell"><span>Seats</span><strong>${vehicle.seats} passengers</strong></div>
-      <div class="spec-cell"><span>Location</span><strong>${escapeHtml(vehicle.location)}</strong></div>
+      <div class="spec-cell"><span>Fuel</span><strong style="text-transform:capitalize;">${escapeHtml(vehicle.fuel_type)}</strong></div>
+      <div class="spec-cell"><span>Seats</span><strong>${vehicle.seats} seats</strong></div>
+      <div class="spec-cell"><span>Rating</span><strong>★ ${Number(vehicle.rating || 5).toFixed(1)} (${reviews.length})</strong></div>
     `;
 
+    const availBox = document.getElementById("bd-availability-box");
     const rangesEl = document.getElementById("bd-booked-ranges");
     if (bookedRanges.length === 0) {
-      rangesEl.innerHTML = `<span class="booked-range-open">No active reservations — all dates currently open.</span>`;
+      if (availBox) availBox.classList.add("hidden");
     } else {
+      if (availBox) availBox.classList.remove("hidden");
       rangesEl.innerHTML = bookedRanges
         .map(
           (r) =>
-            `<span class="booked-range-chip">${escapeHtml(r.start_date)} → ${escapeHtml(r.end_date)} (${escapeHtml(r.status)})</span>`
+            `<span class="booked-range-chip">${escapeHtml(r.start_date)} → ${escapeHtml(r.end_date)} (${escapeHtml(r.status === "BLOCKED" ? (r.reason || "Blocked") : r.status)})</span>`
         )
         .join("");
     }
@@ -737,6 +951,10 @@ async function openBookingDialog(vehicleId) {
     const endInput = document.getElementById("bd-end-date");
     startInput.value = state.searchDates.start_date || "2026-12-10";
     endInput.value = state.searchDates.end_date || "2026-12-12";
+    const startDateObj = new Date(`${startInput.value}T00:00:00`);
+    if (!Number.isNaN(startDateObj.getTime())) {
+      state.calendarMonth = new Date(startDateObj.getFullYear(), startDateObj.getMonth(), 1);
+    }
     document.getElementById("bd-notes").value = "";
 
     document.getElementById("bd-cc-name").value = state.user ? state.user.name : "";
@@ -746,7 +964,9 @@ async function openBookingDialog(vehicleId) {
 
     configureCheckoutLicenseSection();
     updateBookingLiveCalculation();
+    renderAvailabilityCalendar();
     dialog.showModal();
+    renderVehicleDetailMap(vehicle);
   } catch (err) {
     showToast(err.message, "error");
   }
@@ -768,12 +988,16 @@ function updateBookingLiveCalculation() {
   const days = calcDaysBetween(startStr, endStr);
   const total = days > 0 ? days * Number(vehicle.daily_rate_chf) : 0;
 
+  const nextBtn = document.getElementById("bd-next-step-btn");
   if (!state.user) {
     submitBtn.textContent = "Log in to Checkout & Pay";
+    if (nextBtn) nextBtn.textContent = "Log in to Continue →";
   } else if (days > 0) {
-    submitBtn.textContent = `Confirm & Pay ${formatCHF(total)}`;
+    submitBtn.textContent = `Pay ${formatCHF(total)} & Reserve`;
+    if (nextBtn) nextBtn.textContent = `Continue · ${formatCHF(total)} →`;
   } else {
     submitBtn.textContent = "Confirm & Pay";
+    if (nextBtn) nextBtn.textContent = "Continue to Checkout →";
   }
 
   if (days <= 0) {
@@ -931,6 +1155,15 @@ async function loadRenterBookingsView() {
       .map((b) => {
         const canCancel = b.status === "PENDING" || b.status === "CONFIRMED";
         const canHandover = b.status !== "CANCELLED";
+        const canReview = b.status === "COMPLETED" && !b.has_review;
+        const unreadPill =
+          b.unread_messages_count > 0
+            ? ` <span class="unread-chat-pill">${b.unread_messages_count}</span>`
+            : "";
+        const refundNote =
+          b.status === "CANCELLED" && b.cancellation_policy_applied
+            ? `<div class="muted-note" style="color:var(--brand-dark);">Refund: <strong>${formatCHF(b.refund_amount_chf)}</strong> — ${escapeHtml(b.cancellation_policy_applied)}</div>`
+            : "";
         const handoverLabel =
           b.handover_checkin_confirmed && b.handover_checkout_confirmed
             ? "Handover Done ✓"
@@ -957,6 +1190,7 @@ async function loadRenterBookingsView() {
               </div>
             </div>
             ${b.notes ? `<p class="booking-notes">"${escapeHtml(b.notes)}"</p>` : ""}
+            ${refundNote}
             <div class="muted-note">
               Host: <strong>${escapeHtml(b.owner_name || `User #${b.owner_id}`)}</strong>
               ${b.drivers_license_number ? ` · License: ${escapeHtml(b.drivers_license_number)}` : ""}
@@ -964,11 +1198,18 @@ async function loadRenterBookingsView() {
             <div class="booking-card-footer">
               <div class="booking-card-actions">
                 <button class="btn btn-outline btn-sm" data-open-chat="${b.booking_id}">
-                  Chat${b.messages_count ? ` (${b.messages_count})` : ""}
+                  Chat${b.messages_count ? ` (${b.messages_count})` : ""}${unreadPill}
                 </button>
                 ${
                   canHandover
                     ? `<button class="btn btn-outline btn-sm" data-open-handover="${b.booking_id}">${handoverLabel}</button>`
+                    : ""
+                }
+                ${
+                  canReview
+                    ? `<button class="btn btn-primary btn-sm" data-open-review="${b.booking_id}">★ Leave Review</button>`
+                    : b.has_review
+                    ? `<span class="status-badge status-ACTIVE">Reviewed ✓</span>`
                     : ""
                 }
               </div>
@@ -994,17 +1235,30 @@ async function loadRenterBookingsView() {
       btn.addEventListener("click", () => openHandoverDialog(Number(btn.dataset.openHandover)));
     });
 
+    listEl.querySelectorAll("[data-open-review]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const target = bookings.find((b) => b.booking_id === Number(btn.dataset.openReview));
+        if (target) openReviewDialog(target);
+      });
+    });
+
     listEl.querySelectorAll("[data-cancel-booking]").forEach((btn) => {
       btn.addEventListener("click", async () => {
         const bookingId = Number(btn.dataset.cancelBooking);
-        if (!window.confirm(`Cancel booking #${bookingId}? This action cannot be undone.`)) return;
+        const msg = `Cancel booking #${bookingId}?\n\nCancellation Policy:\n• > 24h before pick-up: 100% Free Refund\n• < 24h before pick-up: 50% Partial Refund`;
+        if (!window.confirm(msg)) return;
         try {
-          await apiFetch(`/api/v1/bookings/${bookingId}`, {
+          const updated = await apiFetch(`/api/v1/bookings/${bookingId}`, {
             method: "PATCH",
             body: JSON.stringify({ status: "CANCELLED" }),
           });
-          showToast(`Booking #${bookingId} cancelled.`, "success");
-          await Promise.all([loadRenterBookingsView(), refreshRenterBadge()]);
+          showToast(
+            updated.cancellation_policy_applied
+              ? `Booking #${bookingId} cancelled. ${updated.cancellation_policy_applied}`
+              : `Booking #${bookingId} cancelled.`,
+            "success"
+          );
+          await Promise.all([loadRenterBookingsView(), refreshRenterBadge(), loadNotifications()]);
         } catch (err) {
           showToast(err.message, "error");
         }
@@ -1140,6 +1394,7 @@ function renderHostFleetTable(fleet) {
         <td>
           <div class="table-actions">
             <button class="btn btn-outline btn-sm" data-edit-vehicle="${v.vehicle_id}">Edit</button>
+            <button class="btn btn-outline btn-sm" data-block-vehicle="${v.vehicle_id}">Block Dates</button>
             <button class="btn btn-outline btn-sm" data-toggle-vehicle="${v.vehicle_id}" data-next-active="${!v.is_active}">
               ${v.is_active ? "Deactivate" : "Activate"}
             </button>
@@ -1155,6 +1410,13 @@ function renderHostFleetTable(fleet) {
     btn.addEventListener("click", () => {
       const target = fleet.find((item) => item.vehicle_id === Number(btn.dataset.editVehicle));
       if (target) openVehicleDialog(target);
+    });
+  });
+
+  tbody.querySelectorAll("[data-block-vehicle]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const target = fleet.find((item) => item.vehicle_id === Number(btn.dataset.blockVehicle));
+      if (target) openBlockDatesDialog(target);
     });
   });
 
@@ -1200,8 +1462,12 @@ function renderHostBookingsTable(bookings) {
   tbody.innerHTML = bookings
     .map((b) => {
       const actions = [];
+      const unreadPill =
+        b.unread_messages_count > 0
+          ? ` <span class="unread-chat-pill">${b.unread_messages_count}</span>`
+          : "";
       actions.push(
-        `<button class="btn btn-outline btn-sm" data-host-chat="${b.booking_id}">Chat${b.messages_count ? ` (${b.messages_count})` : ""}</button>`
+        `<button class="btn btn-outline btn-sm" data-host-chat="${b.booking_id}">Chat${b.messages_count ? ` (${b.messages_count})` : ""}${unreadPill}</button>`
       );
       if (b.status !== "CANCELLED") {
         actions.push(
@@ -1567,6 +1833,10 @@ function openVehicleDialog(vehicle = null) {
     document.getElementById("vd-year").value = vehicle.year;
     document.getElementById("vd-plate").value = vehicle.license_plate;
     document.getElementById("vd-location").value = vehicle.location;
+    const pickupInput = document.getElementById("vd-pickup-address");
+    if (pickupInput) pickupInput.value = vehicle.pickup_address || "";
+    document.getElementById("vd-latitude").value = vehicle.latitude ?? 47.5596;
+    document.getElementById("vd-longitude").value = vehicle.longitude ?? 7.5886;
     document.getElementById("vd-category").value = vehicle.category || "Compact";
     document.getElementById("vd-transmission").value = vehicle.transmission;
     document.getElementById("vd-fuel").value = vehicle.fuel_type;
@@ -1575,16 +1845,31 @@ function openVehicleDialog(vehicle = null) {
     document.getElementById("vd-description").value = vehicle.description || "";
     document.getElementById("vd-active").checked = Boolean(vehicle.is_active);
     document.getElementById("vd-submit-btn").textContent = "Update Vehicle";
+    state.vehicleFormPhotos = Array.isArray(vehicle.photos)
+      ? [...vehicle.photos]
+      : vehicle.image_url
+      ? [vehicle.image_url]
+      : [];
   } else {
     document.getElementById("vd-title").textContent = "List a New Vehicle";
     document.getElementById("vehicle-form").reset();
     document.getElementById("vd-vehicle-id").value = "";
     document.getElementById("vd-year").value = 2024;
     document.getElementById("vd-seats").value = 5;
+    document.getElementById("vd-latitude").value = 47.5596;
+    document.getElementById("vd-longitude").value = 7.5886;
     document.getElementById("vd-active").checked = true;
     document.getElementById("vd-submit-btn").textContent = "Publish Listing";
+    state.vehicleFormPhotos = [];
   }
+  const photosInput = document.getElementById("vd-photos-file");
+  if (photosInput) photosInput.value = "";
+  renderVehicleFormPhotos();
   dialog.showModal();
+  initVehiclePickerMap(
+    Number(document.getElementById("vd-latitude").value || 47.5596),
+    Number(document.getElementById("vd-longitude").value || 7.5886)
+  );
 }
 
 async function handleVehicleFormSubmit(event) {
@@ -1592,12 +1877,19 @@ async function handleVehicleFormSubmit(event) {
   hideAlert("vd-feedback");
 
   const vehicleId = document.getElementById("vd-vehicle-id").value;
+  const latVal = document.getElementById("vd-latitude")?.value;
+  const lngVal = document.getElementById("vd-longitude")?.value;
   const payload = {
     make: document.getElementById("vd-make").value.trim(),
     model: document.getElementById("vd-model").value.trim(),
     year: Number(document.getElementById("vd-year").value),
     license_plate: document.getElementById("vd-plate").value.trim(),
     location: document.getElementById("vd-location").value.trim(),
+    pickup_address: document.getElementById("vd-pickup-address")?.value.trim() || null,
+    latitude: latVal ? Number(latVal) : null,
+    longitude: lngVal ? Number(lngVal) : null,
+    photos: state.vehicleFormPhotos,
+    image_url: state.vehicleFormPhotos.length > 0 ? state.vehicleFormPhotos[0] : null,
     category: document.getElementById("vd-category").value,
     transmission: document.getElementById("vd-transmission").value,
     fuel_type: document.getElementById("vd-fuel").value,
@@ -2147,10 +2439,88 @@ function bindEvents() {
   });
   document.getElementById("btn-reset-filters").addEventListener("click", resetExploreFilters);
 
-  // Booking dialog form
+  // Booking dialog 2-step navigation & form
   document.getElementById("bd-start-date").addEventListener("change", updateBookingLiveCalculation);
   document.getElementById("bd-end-date").addEventListener("change", updateBookingLiveCalculation);
   document.getElementById("booking-form").addEventListener("submit", handleBookingSubmit);
+
+  const nextStepBtn = document.getElementById("bd-next-step-btn");
+  if (nextStepBtn) {
+    nextStepBtn.addEventListener("click", () => {
+      hideAlert("bd-feedback");
+      if (!state.user) {
+        document.getElementById("booking-dialog").close();
+        openAuthDialog("login");
+        showToast("Please log in to complete your reservation.", "info");
+        return;
+      }
+      const startStr = document.getElementById("bd-start-date").value;
+      const endStr = document.getElementById("bd-end-date").value;
+      if (calcDaysBetween(startStr, endStr) <= 0) {
+        showAlert("bd-feedback", "Return date must be after pick-up date (minimum 1 day).", "error");
+        return;
+      }
+      setBookingStep(2);
+    });
+  }
+
+  const backStepBtn = document.getElementById("bd-back-step-btn");
+  if (backStepBtn) {
+    backStepBtn.addEventListener("click", () => {
+      hideAlert("bd-feedback");
+      setBookingStep(1);
+    });
+  }
+
+  // Quick city filter chips
+  document.querySelectorAll("[data-city-chip]").forEach((chip) => {
+    chip.addEventListener("click", () => {
+      const city = chip.dataset.cityChip;
+      document.getElementById("filter-location").value = city;
+      document.getElementById("hero-location").value = city;
+      fetchAndRenderVehicles();
+    });
+  });
+
+  // Mobile map / list toggle
+  const toggleMapBtn = document.getElementById("btn-toggle-map-view");
+  if (toggleMapBtn) {
+    toggleMapBtn.addEventListener("click", () => {
+      const split = document.getElementById("explore-split");
+      const showingMap = split.classList.toggle("show-mobile-map");
+      toggleMapBtn.textContent = showingMap ? "Show List" : "Show Map";
+      if (showingMap && state.exploreMap) {
+        setTimeout(() => state.exploreMap.invalidateSize(), 120);
+      }
+    });
+  }
+
+  // Close account popover when navigating from it
+  const closeAccountPopover = () => {
+    const pop = document.getElementById("account-popover");
+    if (pop && typeof pop.hidePopover === "function") {
+      try { pop.hidePopover(); } catch (_e) {}
+    }
+  };
+  document.getElementById("btn-open-profile-chip").addEventListener("click", closeAccountPopover);
+  document.getElementById("btn-logout").addEventListener("click", closeAccountPopover);
+  document.getElementById("demo-account-select").addEventListener("change", closeAccountPopover);
+
+  // Modern Web Guidance: Light-dismiss fallback for <dialog closedby="any">
+  if (!("closedBy" in HTMLDialogElement.prototype)) {
+    const outside = (e, dlg) => {
+      const r = dlg.getBoundingClientRect();
+      return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
+    };
+    document.querySelectorAll('dialog[closedby="any"]').forEach((dlg) => {
+      let pressedOutside = false;
+      dlg.addEventListener("pointerdown", (e) => { pressedOutside = outside(e, dlg); });
+      dlg.addEventListener("pointerup", (e) => { if (pressedOutside && outside(e, dlg)) dlg.close(); });
+    });
+  }
+  document.querySelectorAll("dialog").forEach((dlg) => {
+    dlg.addEventListener("close", () => { dlg.returnValue = ""; });
+  });
 
   // Renter status filters
   document.querySelectorAll("#renter-status-filters .filter-pill").forEach((pill) => {
@@ -2166,6 +2536,73 @@ function bindEvents() {
   // Host vehicle dialog
   document.getElementById("btn-add-vehicle").addEventListener("click", () => openVehicleDialog(null));
   document.getElementById("vehicle-form").addEventListener("submit", handleVehicleFormSubmit);
+
+  // New Feature Event Bindings: Calendar, Reviews, Block Dates, Notifications, Photos & Geocoding
+  const calPrev = document.getElementById("cal-prev-month");
+  const calNext = document.getElementById("cal-next-month");
+  if (calPrev) {
+    calPrev.addEventListener("click", () => {
+      state.calendarMonth = new Date(state.calendarMonth.getFullYear(), state.calendarMonth.getMonth() - 1, 1);
+      renderAvailabilityCalendar();
+    });
+  }
+  if (calNext) {
+    calNext.addEventListener("click", () => {
+      state.calendarMonth = new Date(state.calendarMonth.getFullYear(), state.calendarMonth.getMonth() + 1, 1);
+      renderAvailabilityCalendar();
+    });
+  }
+  document.getElementById("bd-start-date").addEventListener("change", renderAvailabilityCalendar);
+  document.getElementById("bd-end-date").addEventListener("change", renderAvailabilityCalendar);
+
+  // Star rating picker & review form
+  document.querySelectorAll("#rv-star-picker .star-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const val = Number(btn.dataset.star);
+      document.getElementById("rv-rating").value = String(val);
+      document.querySelectorAll("#rv-star-picker .star-btn").forEach((b) => {
+        b.classList.toggle("active", Number(b.dataset.star) <= val);
+      });
+    });
+  });
+  const reviewForm = document.getElementById("review-form");
+  if (reviewForm) reviewForm.addEventListener("submit", handleReviewSubmit);
+
+  // Host Block Dates form
+  const blockDatesForm = document.getElementById("block-dates-form");
+  if (blockDatesForm) blockDatesForm.addEventListener("submit", handleBlockDatesSubmit);
+
+  // Notifications Bell & Mark All Read
+  const notifBtn = document.getElementById("btn-notifications");
+  if (notifBtn) notifBtn.addEventListener("click", loadNotifications);
+  const markAllNotifsBtn = document.getElementById("btn-mark-all-notifs-read");
+  if (markAllNotifsBtn) {
+    markAllNotifsBtn.addEventListener("click", async () => {
+      try {
+        await apiFetch("/api/v1/notifications/read-all", { method: "POST" });
+        await loadNotifications();
+      } catch (_e) {}
+    });
+  }
+
+  // Host Multi-Photo Upload & Nominatim Address Geocoding
+  const vdPhotosInput = document.getElementById("vd-photos-file");
+  if (vdPhotosInput) {
+    vdPhotosInput.addEventListener("change", async (e) => {
+      const files = Array.from(e.target.files || []);
+      for (const file of files) {
+        try {
+          const dataUrl = await readImageFileAsDataUrl(file, 960);
+          state.vehicleFormPhotos.push(dataUrl);
+        } catch (err) {
+          showAlert("vd-feedback", err.message, "error");
+        }
+      }
+      renderVehicleFormPhotos();
+    });
+  }
+  const geocodeBtn = document.getElementById("btn-vd-geocode");
+  if (geocodeBtn) geocodeBtn.addEventListener("click", geocodePickupAddress);
 
   // Admin sub-tabs and actions
   document.querySelectorAll("[data-admin-tab]").forEach((btn) => {
@@ -2185,6 +2622,390 @@ function bindEvents() {
       showToast(err.message, "error");
     }
   });
+}
+
+// ---------------------------------------------------------------------------
+// 1. Multi-Photo Carousel & Host Photo Uploads
+// ---------------------------------------------------------------------------
+
+function renderModalPhotoCarousel(vehicle) {
+  const art = vehicleIllustration(vehicle.category, vehicle.fuel_type);
+  const banner = document.getElementById("bd-illustration");
+  if (!banner) return;
+  banner.style.background = art.bg;
+
+  const photos = state.modalPhotos || [];
+  if (photos.length === 0) {
+    banner.innerHTML = art.svg;
+    return;
+  }
+
+  const idx = ((state.modalPhotoIndex % photos.length) + photos.length) % photos.length;
+  state.modalPhotoIndex = idx;
+  const navHtml =
+    photos.length > 1
+      ? `
+      <button type="button" class="carousel-btn carousel-prev" id="bd-car-prev" aria-label="Previous photo">&lsaquo;</button>
+      <button type="button" class="carousel-btn carousel-next" id="bd-car-next" aria-label="Next photo">&rsaquo;</button>
+      <div class="carousel-dots">
+        ${photos.map((_, i) => `<span class="carousel-dot ${i === idx ? "active" : ""}"></span>`).join("")}
+      </div>
+    `
+      : "";
+
+  banner.innerHTML = `
+    <img src="${escapeHtml(photos[idx])}" alt="${escapeHtml(vehicle.make)} ${escapeHtml(vehicle.model)} photo ${idx + 1}" onerror="this.remove();" />
+    ${navHtml}
+  `;
+
+  const prev = document.getElementById("bd-car-prev");
+  const next = document.getElementById("bd-car-next");
+  if (prev) prev.addEventListener("click", () => { state.modalPhotoIndex -= 1; renderModalPhotoCarousel(vehicle); });
+  if (next) next.addEventListener("click", () => { state.modalPhotoIndex += 1; renderModalPhotoCarousel(vehicle); });
+}
+
+function renderVehicleFormPhotos() {
+  const wrap = document.getElementById("vd-photos-preview");
+  if (!wrap) return;
+  if (!state.vehicleFormPhotos.length) {
+    wrap.innerHTML = `<span class="muted-note">No photos uploaded yet (default illustration used if empty).</span>`;
+    return;
+  }
+  wrap.innerHTML = state.vehicleFormPhotos
+    .map(
+      (src, i) => `
+      <div class="vd-photo-thumb">
+        <img src="${escapeHtml(src)}" alt="Vehicle photo ${i + 1}" />
+        <button type="button" class="vd-photo-remove" data-rm-photo="${i}" aria-label="Remove photo">&times;</button>
+      </div>
+    `
+    )
+    .join("");
+  wrap.querySelectorAll("[data-rm-photo]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      state.vehicleFormPhotos.splice(Number(btn.dataset.rmPhoto), 1);
+      renderVehicleFormPhotos();
+    });
+  });
+}
+
+// ---------------------------------------------------------------------------
+// 2. Interactive Availability Calendar & Host Blocked Dates
+// ---------------------------------------------------------------------------
+
+function isDateUnavailable(dateStr) {
+  return (state.selectedVehicleRanges || []).some((r) => dateStr >= r.start_date && dateStr < r.end_date);
+}
+
+function renderAvailabilityCalendar() {
+  const grid = document.getElementById("cal-days-grid");
+  const label = document.getElementById("cal-month-label");
+  if (!grid || !label) return;
+
+  const year = state.calendarMonth.getFullYear();
+  const month = state.calendarMonth.getMonth();
+  label.textContent = state.calendarMonth.toLocaleDateString(undefined, { month: "long", year: "numeric" });
+
+  const firstDay = new Date(year, month, 1);
+  const daysInMonth = new Date(year, month + 1, 0).getDate();
+  const startOffset = (firstDay.getDay() + 6) % 7; // Monday = 0
+
+  const startVal = document.getElementById("bd-start-date").value;
+  const endVal = document.getElementById("bd-end-date").value;
+
+  let html = "";
+  for (let i = 0; i < startOffset; i++) {
+    html += `<span></span>`;
+  }
+  for (let d = 1; d <= daysInMonth; d++) {
+    const iso = `${year}-${String(month + 1).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+    const unavailable = isDateUnavailable(iso);
+    const isSelected = iso === startVal || iso === endVal;
+    const isInRange = startVal && endVal && iso > startVal && iso < endVal;
+    const cls = [
+      "cal-day",
+      unavailable ? "is-unavailable" : "",
+      isSelected ? "is-selected" : "",
+      isInRange ? "is-in-range" : "",
+    ]
+      .filter(Boolean)
+      .join(" ");
+    html += `<button type="button" class="${cls}" data-cal-date="${iso}" ${unavailable ? "disabled" : ""}>${d}</button>`;
+  }
+  grid.innerHTML = html;
+
+  grid.querySelectorAll("[data-cal-date]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const clicked = btn.dataset.calDate;
+      const startInput = document.getElementById("bd-start-date");
+      const endInput = document.getElementById("bd-end-date");
+      if (!startInput.value || (startInput.value && endInput.value && clicked <= startInput.value)) {
+        startInput.value = clicked;
+        const nextDay = new Date(`${clicked}T00:00:00Z`);
+        nextDay.setUTCDate(nextDay.getUTCDate() + 1);
+        endInput.value = nextDay.toISOString().slice(0, 10);
+      } else {
+        endInput.value = clicked;
+      }
+      updateBookingLiveCalculation();
+      renderAvailabilityCalendar();
+    });
+  });
+}
+
+async function openBlockDatesDialog(vehicle) {
+  const dialog = document.getElementById("block-dates-dialog");
+  hideAlert("blk-feedback");
+  document.getElementById("blk-vehicle-id").value = vehicle.vehicle_id;
+  document.getElementById("blk-subtitle").textContent = `${vehicle.make} ${vehicle.model} (${vehicle.location})`;
+  document.getElementById("blk-start-date").value = "2026-12-20";
+  document.getElementById("blk-end-date").value = "2026-12-22";
+  document.getElementById("blk-reason").value = "";
+  await refreshBlockedDatesList(vehicle.vehicle_id);
+  dialog.showModal();
+}
+
+async function refreshBlockedDatesList(vehicleId) {
+  const listEl = document.getElementById("blk-existing-list");
+  if (!listEl) return;
+  try {
+    const ranges = await apiFetch(`/api/v1/vehicles/${vehicleId}/availability`);
+    const blocks = ranges.filter((r) => r.status === "BLOCKED");
+    if (blocks.length === 0) {
+      listEl.innerHTML = `<p class="muted-note" style="margin:0;">No personal dates blocked yet.</p>`;
+      return;
+    }
+    listEl.innerHTML = blocks
+      .map(
+        (b) => `
+        <div class="blk-row">
+          <div>
+            <strong>${escapeHtml(b.start_date)} → ${escapeHtml(b.end_date)}</strong>
+            <div class="muted-note">${escapeHtml(b.reason || "Host unavailable")}</div>
+          </div>
+          <button type="button" class="btn btn-danger-outline btn-sm" data-unblock-id="${b.block_id}">Remove</button>
+        </div>
+      `
+      )
+      .join("");
+    listEl.querySelectorAll("[data-unblock-id]").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        try {
+          await apiFetch(`/api/v1/vehicles/${vehicleId}/blocked-dates/${btn.dataset.unblockId}`, {
+            method: "DELETE",
+          });
+          showToast("Blocked dates removed.", "success");
+          await refreshBlockedDatesList(vehicleId);
+        } catch (err) {
+          showAlert("blk-feedback", err.message, "error");
+        }
+      });
+    });
+  } catch (err) {
+    showAlert("blk-feedback", err.message, "error");
+  }
+}
+
+async function handleBlockDatesSubmit(e) {
+  e.preventDefault();
+  hideAlert("blk-feedback");
+  const vehicleId = Number(document.getElementById("blk-vehicle-id").value);
+  const payload = {
+    start_date: document.getElementById("blk-start-date").value,
+    end_date: document.getElementById("blk-end-date").value,
+    reason: document.getElementById("blk-reason").value.trim() || "Host unavailable",
+  };
+  try {
+    await apiFetch(`/api/v1/vehicles/${vehicleId}/blocked-dates`, {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
+    showToast("Dates blocked on calendar.", "success");
+    document.getElementById("blk-reason").value = "";
+    await refreshBlockedDatesList(vehicleId);
+  } catch (err) {
+    showAlert("blk-feedback", err.message, "error");
+  }
+}
+
+// ---------------------------------------------------------------------------
+// 3. Post-Trip Reviews & Ratings
+// ---------------------------------------------------------------------------
+
+function renderVehicleReviews(reviews, avgRating) {
+  const summaryEl = document.getElementById("bd-reviews-summary");
+  const listEl = document.getElementById("bd-reviews-list");
+  if (!summaryEl || !listEl) return;
+
+  if (!reviews || reviews.length === 0) {
+    summaryEl.textContent = `★ ${Number(avgRating || 5).toFixed(1)} · No renter reviews yet`;
+    listEl.innerHTML = `<p class="muted-note" style="margin:0;">Be the first to review this car after completing your trip.</p>`;
+    return;
+  }
+
+  summaryEl.textContent = `★ ${Number(avgRating).toFixed(1)} (${reviews.length} ${reviews.length === 1 ? "review" : "reviews"})`;
+  listEl.innerHTML = reviews
+    .map(
+      (r) => `
+      <div class="review-item">
+        <div class="review-item-top">
+          <strong>${escapeHtml(r.renter_name || "Renter")}</strong>
+          <span style="color:#f59e0b;font-weight:700;">${"★".repeat(r.rating)}${"☆".repeat(5 - r.rating)}</span>
+        </div>
+        ${r.comment ? `<div>${escapeHtml(r.comment)}</div>` : ""}
+      </div>
+    `
+    )
+    .join("");
+}
+
+function openReviewDialog(booking) {
+  const dialog = document.getElementById("review-dialog");
+  hideAlert("rv-feedback");
+  document.getElementById("rv-booking-id").value = booking.booking_id;
+  document.getElementById("rv-subtitle").textContent = `${booking.vehicle_name || `Vehicle #${booking.vehicle_id}`} · Trip #${booking.booking_id}`;
+  document.getElementById("rv-rating").value = "5";
+  document.getElementById("rv-comment").value = "";
+  document.querySelectorAll("#rv-star-picker .star-btn").forEach((b) => b.classList.add("active"));
+  dialog.showModal();
+}
+
+async function handleReviewSubmit(e) {
+  e.preventDefault();
+  hideAlert("rv-feedback");
+  const bookingId = Number(document.getElementById("rv-booking-id").value);
+  const payload = {
+    rating: Number(document.getElementById("rv-rating").value || 5),
+    comment: document.getElementById("rv-comment").value.trim() || null,
+  };
+  try {
+    await apiFetch(`/api/v1/bookings/${bookingId}/review`, {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
+    document.getElementById("review-dialog").close();
+    showToast("Thank you! Your review has been published.", "success");
+    await Promise.all([loadRenterBookingsView(), fetchAndRenderVehicles()]);
+  } catch (err) {
+    showAlert("rv-feedback", err.message, "error");
+  }
+}
+
+// ---------------------------------------------------------------------------
+// 4. In-App Notifications
+// ---------------------------------------------------------------------------
+
+async function loadNotifications() {
+  const badge = document.getElementById("notif-badge");
+  const listEl = document.getElementById("notifications-list");
+  if (!state.user || !badge || !listEl) return;
+
+  try {
+    const items = await apiFetch("/api/v1/notifications");
+    const unread = items.filter((n) => !n.is_read).length;
+    if (unread > 0) {
+      badge.textContent = String(unread);
+      badge.classList.remove("hidden");
+    } else {
+      badge.classList.add("hidden");
+    }
+
+    if (items.length === 0) {
+      listEl.innerHTML = `<p class="muted-note" style="margin:0.5rem 0;">You're all caught up — no notifications yet.</p>`;
+      return;
+    }
+
+    listEl.innerHTML = items
+      .map(
+        (n) => `
+        <div class="notif-item ${n.is_read ? "" : "unread"}" data-notif-id="${n.notification_id}">
+          <div class="notif-item-title">${escapeHtml(n.title)}</div>
+          <div class="notif-item-msg">${escapeHtml(n.message)}</div>
+        </div>
+      `
+      )
+      .join("");
+
+    listEl.querySelectorAll("[data-notif-id]").forEach((el) => {
+      el.addEventListener("click", async () => {
+        try {
+          await apiFetch(`/api/v1/notifications/${el.dataset.notifId}/read`, { method: "POST" });
+          await loadNotifications();
+        } catch (_e) {}
+      });
+    });
+  } catch (_err) {
+    badge.classList.add("hidden");
+  }
+}
+
+// ---------------------------------------------------------------------------
+// 5. Host Map Pin Picker & OpenStreetMap Nominatim Geocoding
+// ---------------------------------------------------------------------------
+
+function updatePickerPin(lat, lng) {
+  document.getElementById("vd-latitude").value = Number(lat).toFixed(5);
+  document.getElementById("vd-longitude").value = Number(lng).toFixed(5);
+  const lbl = document.getElementById("vd-coords-label");
+  if (lbl) lbl.textContent = `Pinned at ${Number(lat).toFixed(4)}, ${Number(lng).toFixed(4)} — click map to adjust.`;
+  if (state.pickerMap && typeof L !== "undefined") {
+    if (state.pickerMarker) {
+      state.pickerMarker.setLatLng([lat, lng]);
+    } else {
+      state.pickerMarker = L.marker([lat, lng]).addTo(state.pickerMap);
+    }
+    state.pickerMap.setView([lat, lng], 14);
+  }
+}
+
+function initVehiclePickerMap(lat, lng) {
+  if (typeof L === "undefined") return;
+  const el = document.getElementById("vd-picker-map");
+  if (!el) return;
+  if (!state.pickerMap) {
+    state.pickerMap = L.map(el, { zoomControl: true, scrollWheelZoom: false }).setView([lat, lng], 13);
+    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      attribution: "&copy; OpenStreetMap contributors",
+      maxZoom: 19,
+    }).addTo(state.pickerMap);
+    state.pickerMap.on("click", (ev) => {
+      updatePickerPin(ev.latlng.lat, ev.latlng.lng);
+    });
+  }
+  updatePickerPin(lat, lng);
+  setTimeout(() => {
+    if (state.pickerMap) {
+      state.pickerMap.invalidateSize();
+      state.pickerMap.setView([lat, lng], 13);
+    }
+  }, 160);
+}
+
+async function geocodePickupAddress() {
+  const addr = document.getElementById("vd-pickup-address")?.value.trim();
+  const city = document.getElementById("vd-location")?.value.trim();
+  const query = [addr, city].filter(Boolean).join(", ");
+  if (!query) {
+    showAlert("vd-feedback", "Enter a street address or city first, then click Find on Map.", "warning");
+    return;
+  }
+  hideAlert("vd-feedback");
+  try {
+    const res = await fetch(
+      `https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${encodeURIComponent(query)}`
+    );
+    const data = await res.json();
+    if (!Array.isArray(data) || data.length === 0) {
+      showAlert("vd-feedback", "Address not found on map. Click directly on the map to place the pin.", "warning");
+      return;
+    }
+    const lat = Number(data[0].lat);
+    const lng = Number(data[0].lon);
+    updatePickerPin(lat, lng);
+    showToast("Pickup pin updated from address!", "success");
+  } catch (_err) {
+    showAlert("vd-feedback", "Could not reach geocoding service. Click on the map to set the pin manually.", "warning");
+  }
 }
 
 async function init() {

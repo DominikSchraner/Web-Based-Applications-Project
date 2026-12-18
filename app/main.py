@@ -15,6 +15,8 @@ from app.models import (
     AdminUserUpdate,
     AdminUserView,
     AuthResponse,
+    BlockedDate,
+    BlockedDateCreate,
     BookedRange,
     Booking,
     BookingCreate,
@@ -25,15 +27,18 @@ from app.models import (
     LoginRequest,
     Message,
     MessageCreate,
+    Notification,
     ProfileUpdate,
     RegisterRequest,
+    Review,
+    ReviewCreate,
     User,
     Vehicle,
     VehicleCreate,
     VehicleUpdate,
 )
 from app import services
-from app.storage import init_db, reset_store
+from app.storage import get_db_backend_name, init_db, reset_store
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
 
@@ -140,11 +145,12 @@ def serve_frontend() -> Any:
 @app.get("/api/v1/health", tags=["Health"])
 def health_check() -> dict:
     """Health endpoint returning service status and documentation links."""
+    backend = get_db_backend_name()
     return {
         "service": "EasyDrive API",
         "version": "2.1.0",
-        "database": "SQLite (data/easydrive.db)",
-        "storage": "sqlite (data/easydrive.db)",
+        "database": backend,
+        "storage": backend,
         "status": "ok",
         "docs": "/docs",
         "openapi": "/openapi.json",
@@ -268,8 +274,43 @@ def get_vehicle(vehicle_id: int) -> dict:
     tags=["Vehicles"],
 )
 def get_vehicle_availability_endpoint(vehicle_id: int) -> List[dict]:
-    """Return active (PENDING or CONFIRMED) booked date ranges for a vehicle."""
+    """Return active (PENDING/CONFIRMED) bookings and host-blocked dates for a vehicle."""
     return services.get_vehicle_availability(vehicle_id)
+
+
+@app.post(
+    "/api/v1/vehicles/{vehicle_id}/blocked-dates",
+    response_model=BlockedDate,
+    status_code=status.HTTP_201_CREATED,
+    tags=["Vehicles"],
+)
+def add_vehicle_blocked_date_endpoint(
+    vehicle_id: int,
+    payload: BlockedDateCreate,
+    current_user: Dict[str, Any] = Depends(get_current_user),
+) -> dict:
+    """Allow the vehicle owner (or admin) to block personal unavailability dates."""
+    return services.add_vehicle_blocked_date(vehicle_id, payload, current_user=current_user)
+
+
+@app.delete("/api/v1/vehicles/{vehicle_id}/blocked-dates/{block_id}", tags=["Vehicles"])
+def delete_vehicle_blocked_date_endpoint(
+    vehicle_id: int,
+    block_id: int,
+    current_user: Dict[str, Any] = Depends(get_current_user),
+) -> dict:
+    """Remove a host-blocked unavailability range from a vehicle."""
+    return services.remove_vehicle_blocked_date(vehicle_id, block_id, current_user=current_user)
+
+
+@app.get(
+    "/api/v1/vehicles/{vehicle_id}/reviews",
+    response_model=List[Review],
+    tags=["Reviews"],
+)
+def get_vehicle_reviews_endpoint(vehicle_id: int) -> List[dict]:
+    """Return all post-trip renter reviews for a vehicle."""
+    return services.list_vehicle_reviews(vehicle_id)
 
 
 @app.post(
@@ -334,13 +375,15 @@ def get_bookings(
         alias="status",
         description="Filter by status (PENDING, CONFIRMED, CANCELLED, COMPLETED)",
     ),
+    current_user: Optional[Dict[str, Any]] = Depends(get_optional_user),
 ) -> List[dict]:
-    """List bookings filtered by renter, vehicle, owner, or status."""
+    """List bookings filtered by renter, vehicle, owner, or status (with unread chat counts)."""
     return services.list_bookings(
         renter_id=renter_id,
         vehicle_id=vehicle_id,
         owner_id=owner_id,
         status_filter=status_filter,
+        viewer_user_id=current_user["user_id"] if current_user else None,
     )
 
 
@@ -356,8 +399,50 @@ def update_booking_status_endpoint(
     payload: BookingStatusUpdate,
     current_user: Optional[Dict[str, Any]] = Depends(get_optional_user),
 ) -> dict:
-    """Approve (CONFIRMED), cancel (CANCELLED), or complete (COMPLETED) a booking."""
+    """Approve (CONFIRMED), cancel (CANCELLED with 24h refund policy), or complete (COMPLETED) a booking."""
     return services.update_booking_status(booking_id, payload, current_user=current_user)
+
+
+@app.post(
+    "/api/v1/bookings/{booking_id}/review",
+    response_model=Review,
+    status_code=status.HTTP_201_CREATED,
+    tags=["Reviews"],
+)
+def create_booking_review_endpoint(
+    booking_id: int,
+    payload: ReviewCreate,
+    current_user: Dict[str, Any] = Depends(get_current_user),
+) -> dict:
+    """Submit a 1–5 star post-trip review for a COMPLETED booking."""
+    return services.create_booking_review(booking_id, payload, current_user=current_user)
+
+
+@app.get(
+    "/api/v1/notifications",
+    response_model=List[Notification],
+    tags=["Notifications"],
+)
+def get_notifications_endpoint(
+    current_user: Dict[str, Any] = Depends(get_current_user),
+) -> List[dict]:
+    """Return in-app notifications for the authenticated user."""
+    return services.list_user_notifications(current_user)
+
+
+@app.post("/api/v1/notifications/{notification_id}/read", tags=["Notifications"])
+def mark_notification_read_endpoint(
+    notification_id: int,
+    current_user: Dict[str, Any] = Depends(get_current_user),
+) -> dict:
+    return services.mark_user_notification_read(notification_id, current_user)
+
+
+@app.post("/api/v1/notifications/read-all", tags=["Notifications"])
+def mark_all_notifications_read_endpoint(
+    current_user: Dict[str, Any] = Depends(get_current_user),
+) -> dict:
+    return services.mark_all_user_notifications_read(current_user)
 
 
 @app.get("/api/v1/bookings/{booking_id}/messages", response_model=List[Message], tags=["Chat"])

@@ -11,7 +11,7 @@ RoleType = Literal["user", "admin"]
 TransmissionType = Literal["automatic", "manual"]
 FuelType = Literal["electric", "hybrid", "petrol", "diesel"]
 BookingStatus = Literal["PENDING", "CONFIRMED", "CANCELLED", "COMPLETED"]
-PaymentStatus = Literal["UNPAID", "PAID"]
+PaymentStatus = Literal["UNPAID", "PAID", "REFUNDED", "PARTIAL_REFUND"]
 HandoverPhase = Literal["CHECK_IN", "CHECK_OUT"]
 
 
@@ -112,6 +112,9 @@ class VehicleBase(BaseModel):
     year: int = Field(..., ge=1990, le=2030, examples=[2024])
     license_plate: str = Field(..., min_length=3, max_length=20, examples=["BS-48291"])
     location: str = Field(..., min_length=2, max_length=80, examples=["Basel"])
+    pickup_address: Optional[str] = Field(default=None, max_length=160, examples=["Centralbahnplatz 1, 4051 Basel"])
+    latitude: Optional[float] = Field(default=None, ge=-90.0, le=90.0, description="Vehicle pickup latitude")
+    longitude: Optional[float] = Field(default=None, ge=-180.0, le=180.0, description="Vehicle pickup longitude")
     category: str = Field(
         default="Compact",
         min_length=2,
@@ -124,7 +127,8 @@ class VehicleBase(BaseModel):
     daily_rate_chf: float = Field(..., gt=0, description="Daily rental rate in CHF (must be > 0)")
     is_active: bool = True
     rating: float = Field(default=5.0, ge=1.0, le=5.0)
-    image_url: Optional[str] = Field(default=None, max_length=500)
+    image_url: Optional[str] = Field(default=None, max_length=2_500_000)
+    photos: List[str] = Field(default_factory=list, description="Gallery of vehicle photo URLs or data URLs")
     description: Optional[str] = Field(default=None, max_length=600)
 
 
@@ -138,6 +142,9 @@ class VehicleUpdate(BaseModel):
     year: Optional[int] = Field(default=None, ge=1990, le=2030)
     license_plate: Optional[str] = Field(default=None, min_length=3, max_length=20)
     location: Optional[str] = Field(default=None, min_length=2, max_length=80)
+    pickup_address: Optional[str] = Field(default=None, max_length=160)
+    latitude: Optional[float] = Field(default=None, ge=-90.0, le=90.0)
+    longitude: Optional[float] = Field(default=None, ge=-180.0, le=180.0)
     category: Optional[str] = Field(default=None, min_length=2, max_length=40)
     transmission: Optional[TransmissionType] = None
     fuel_type: Optional[FuelType] = None
@@ -145,7 +152,8 @@ class VehicleUpdate(BaseModel):
     daily_rate_chf: Optional[float] = Field(default=None, gt=0)
     is_active: Optional[bool] = None
     rating: Optional[float] = Field(default=None, ge=1.0, le=5.0)
-    image_url: Optional[str] = Field(default=None, max_length=500)
+    image_url: Optional[str] = Field(default=None, max_length=2_500_000)
+    photos: Optional[List[str]] = None
     description: Optional[str] = Field(default=None, max_length=600)
 
 
@@ -154,13 +162,37 @@ class Vehicle(VehicleBase):
     owner_id: int
     owner_name: Optional[str] = None
     active_bookings_count: Optional[int] = None
+    reviews_count: int = 0
 
 
 class BookedRange(BaseModel):
-    booking_id: int
+    booking_id: Optional[int] = None
+    block_id: Optional[int] = None
     start_date: date
     end_date: date
-    status: BookingStatus
+    status: str
+    reason: Optional[str] = None
+
+
+class BlockedDateCreate(BaseModel):
+    start_date: date = Field(..., description="First blocked day (YYYY-MM-DD)")
+    end_date: date = Field(..., description="End of blocked range (YYYY-MM-DD)")
+    reason: Optional[str] = Field(default="Host unavailable", max_length=160)
+
+    @model_validator(mode="after")
+    def validate_block_range(self) -> "BlockedDateCreate":
+        if self.end_date <= self.start_date:
+            raise ValueError("end_date must be after start_date.")
+        return self
+
+
+class BlockedDate(BaseModel):
+    block_id: int
+    vehicle_id: int
+    start_date: date
+    end_date: date
+    reason: Optional[str] = None
+    created_at: str
 
 
 # ---------------------------------------------------------------------------
@@ -228,6 +260,9 @@ class Booking(BaseModel):
     payment_expiry: Optional[str] = None
     payment_cvc: Optional[str] = None
     payment_status: PaymentStatus = "PAID"
+    refund_amount_chf: float = 0.0
+    cancellation_policy_applied: Optional[str] = None
+    cancelled_at: Optional[str] = None
     created_at: str
     vehicle_name: Optional[str] = None
     vehicle_location: Optional[str] = None
@@ -236,6 +271,8 @@ class Booking(BaseModel):
     renter_name: Optional[str] = None
     renter_email: Optional[str] = None
     messages_count: int = 0
+    unread_messages_count: int = 0
+    has_review: bool = False
     handover_checkin_confirmed: bool = False
     handover_checkout_confirmed: bool = False
 
@@ -342,4 +379,41 @@ class AdminStats(BaseModel):
     total_bookings: int
     bookings_by_status: Dict[str, int]
     confirmed_revenue_chf: float
-    total_volume_chf: float
+    total_volume_chf: float = 0.0
+
+
+# ---------------------------------------------------------------------------
+# Post-Trip Reviews & Ratings Models
+# ---------------------------------------------------------------------------
+
+
+class ReviewCreate(BaseModel):
+    rating: int = Field(..., ge=1, le=5, description="Star rating from 1 to 5")
+    comment: Optional[str] = Field(default=None, max_length=800)
+
+
+class Review(BaseModel):
+    review_id: int
+    booking_id: int
+    vehicle_id: int
+    renter_id: int
+    renter_name: Optional[str] = None
+    rating: int
+    comment: Optional[str] = None
+    created_at: str
+
+
+# ---------------------------------------------------------------------------
+# In-App Notifications Model
+# ---------------------------------------------------------------------------
+
+
+class Notification(BaseModel):
+    notification_id: int
+    user_id: int
+    type: str
+    title: str
+    message: str
+    booking_id: Optional[int] = None
+    is_read: bool = False
+    created_at: str
