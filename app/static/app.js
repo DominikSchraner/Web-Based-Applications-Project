@@ -732,10 +732,6 @@ const SWISS_PLACE_FALLBACKS = {
   basel: { lat: 47.5596, lng: 7.5886, label: "Basel" },
   zurich: { lat: 47.3769, lng: 8.5417, label: "Zurich" },
   "zürich": { lat: 47.3769, lng: 8.5417, label: "Zürich" },
-  munich: { lat: 48.1351, lng: 11.5820, label: "Munich" },
-  "münchen": { lat: 48.1351, lng: 11.5820, label: "München" },
-  como: { lat: 45.8081, lng: 9.0852, label: "Lake Como" },
-  "lake como": { lat: 45.8118, lng: 9.0806, label: "Lake Como" },
 };
 
 async function resolvePlaceToCoords(rawQuery) {
@@ -749,7 +745,7 @@ async function resolvePlaceToCoords(rawQuery) {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 3500);
     const resp = await fetch(
-      `https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${encodeURIComponent(cleaned)}`,
+      `https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=ch&q=${encodeURIComponent(cleaned)}`,
       { headers: { Accept: "application/json" }, signal: controller.signal }
     );
     clearTimeout(timer);
@@ -779,7 +775,7 @@ function initExploreMapIfNeeded() {
   state.exploreMap = L.map(mapEl, {
     zoomControl: true,
     scrollWheelZoom: false,
-  }).setView([47.45, 8.6], 7);
+  }).setView([46.8182, 8.2275], 8);
 
   L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
     attribution: "&copy; OpenStreetMap contributors",

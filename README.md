@@ -27,7 +27,7 @@ Private vehicle owners can unlock their **Host Dashboard** (via a one-time infor
 
 ### Scenario, Users, and Goals
 
-- **Situation / Problem:** Many private cars in Switzerland and neighboring regions sit unused most of the week while locals and visitors need flexible short-term vehicles without complex rental-agency counters or opaque fees. Coordinating availability, pricing, driver's license checks, and key handovers manually via chat apps easily leads to double-bookings and disputes.
+- **Situation / Problem:** Many private cars across Switzerland sit unused most of the week while locals and visitors need flexible short-term vehicles in any Swiss city or town without complex rental-agency counters or opaque fees. Coordinating availability, pricing, driver's license checks, and key handovers manually via chat apps easily leads to double-bookings and disputes.
 - **Intended Users:**
   - **Renters (Unified Members):** Search nearby cars by city, town (proximity), or dates, inspect transparent CHF pricing, pay via mock checkout, chat with the host, and track bookings in a simple **My Trips** list.
   - **Hosts (Unified Members after one-time Host Activation):** Confirm the **Become a Host** onboarding modal once to permanently unlock the **Host Dashboard**, publish cars with photos and pickup map pins, block personal dates, approve requests, and complete in-person handovers.
@@ -71,7 +71,7 @@ Private vehicle owners can unlock their **Host Dashboard** (via a one-time infor
 
 Initial seed data and domain payload examples live in [`docs/sample-data/`](docs/sample-data/):
 - [`docs/sample-data/users.json`](docs/sample-data/users.json) — Member accounts (`user_id`, `name`, `email`, `role`, `is_host`, optional driver's license).
-- [`docs/sample-data/vehicles.json`](docs/sample-data/vehicles.json) — 8 sample vehicles across Basel, Zurich, Munich, and Lake Como (`vehicle_id`, `owner_id`, `daily_rate_chf`, `latitude`, `longitude`, `pickup_address`, specs).
+- [`docs/sample-data/vehicles.json`](docs/sample-data/vehicles.json) — 8 sample vehicles distributed across all language regions of Switzerland (Basel, Zurich, Bern, Lucerne, Geneva, Lausanne, and Lugano), while proximity search supports **any Swiss city, town, or village** (`vehicle_id`, `owner_id`, `daily_rate_chf`, `latitude`, `longitude`, `pickup_address`, specs).
 - [`docs/sample-data/bookings.json`](docs/sample-data/bookings.json) — Sample bookings linking `vehicle_id` and `renter_id` with `start_date`, `end_date`, `total_price_chf`, and `status`.
 
 ### Business Rules (Enforced Server-Side in `app/services.py` & `app/models.py`)
@@ -226,7 +226,7 @@ pytest -v
 
 | Area | Policy / Control Implemented | Reproducible Check |
 |---|---|---|
-| **Password Storage** | Per-user salted `PBKDF2-HMAC-SHA256` (120,000 iterations) with constant-time `hmac.compare_digest` in [`app/auth.py`](app/auth.py). | `test_unified_user_can_both_rent_and_list_vehicles_immediately` |
+| **Password Storage** | Per-user salted `PBKDF2-HMAC-SHA256` (100,000 iterations) with constant-time `hmac.compare_digest` in [`app/auth.py`](app/auth.py). | `test_unified_user_can_both_rent_and_list_vehicles_immediately` |
 | **Session Cookies & Tokens** | Server-side DB sessions (`sessions` table) via `HttpOnly`, `SameSite=Lax`, and automatic `Secure` flag over HTTPS (`X-Forwarded-Proto: https`) + Bearer token header. | Inspect `Set-Cookie` header on `POST /api/v1/auth/login` |
 | **Object-Level Auth (OWASP API1)** | `GET /api/v1/bookings/{id}`, `/messages`, `/handover`, and status updates verify renter, vehicle owner, or admin (`401`/`403`). | `test_booking_detail_enforces_object_level_ownership_owasp_api1` |
 | **Function-Level Auth (OWASP API5)** | All `/api/v1/admin/*` routes use `Depends(require_admin)` returning `401`/`403 ADMIN_REQUIRED`. | `test_admin_endpoints_reject_unauthenticated_and_non_admin_users` |

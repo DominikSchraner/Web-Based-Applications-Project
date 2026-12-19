@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta name="description" content="EasyDrive — Peer-to-peer car sharing in Switzerland and Europe. Discover local vehicles on an interactive map, view transparent CHF pricing, and book online." />
+  <meta name="description" content="EasyDrive — Peer-to-peer car sharing across all of Switzerland. Discover local vehicles near any Swiss city or town on an interactive map, view transparent CHF pricing, and book online." />
   <title>EasyDrive — Modern Peer-to-Peer Car Sharing</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -139,7 +139,7 @@
         <div class="container hero-inner">
           <div class="hero-eyebrow">
             <span class="eyebrow-dot"></span>
-            <span data-i18n="hero.eyebrow">Peer-to-Peer Car Sharing · Switzerland &amp; Europe</span>
+            <span data-i18n="hero.eyebrow">Peer-to-Peer Car Sharing · All of Switzerland</span>
           </div>
           <h1 class="hero-display" data-i18n-html="hero.titleHtml">
             Rent local cars <span class="gradient-text">in seconds.</span>
@@ -158,7 +158,7 @@
                   id="hero-location"
                   name="location"
                   list="swiss-cities"
-                  placeholder="Basel, Zurich, Munich, Lake Como..."
+                  placeholder="Any Swiss city or town (e.g. Basel, Binningen, Bern)..."
                   data-i18n-placeholder="hero.wherePlaceholder"
                   autocomplete="off"
                   autocorrect="off"
@@ -168,10 +168,15 @@
                 <datalist id="swiss-cities">
                   <option value="Basel"></option>
                   <option value="Zurich"></option>
-                  <option value="Munich"></option>
-                  <option value="Lake Como"></option>
                   <option value="Bern"></option>
+                  <option value="Lucerne"></option>
                   <option value="Geneva"></option>
+                  <option value="Lausanne"></option>
+                  <option value="Lugano"></option>
+                  <option value="Binningen"></option>
+                  <option value="Winterthur"></option>
+                  <option value="St. Gallen"></option>
+                  <option value="Zug"></option>
                 </datalist>
               </div>
               <div class="search-sep" aria-hidden="true"></div>
@@ -225,7 +230,7 @@
             />
             <div class="hero-art-pill">
               <span class="hero-art-dot" aria-hidden="true"></span>
-              <span data-i18n="hero.artPill">Basel · Zurich · Munich · Lake Como — Ready to drive</span>
+              <span data-i18n="hero.artPill">Available across Switzerland — Search any city or town</span>
             </div>
           </div>
         </div>
@@ -239,8 +244,10 @@
               <button type="button" class="city-chip active" data-city-chip="" data-i18n="explore.all">All</button>
               <button type="button" class="city-chip" data-city-chip="Basel">Basel</button>
               <button type="button" class="city-chip" data-city-chip="Zurich">Zurich</button>
-              <button type="button" class="city-chip" data-city-chip="Munich">Munich</button>
-              <button type="button" class="city-chip" data-city-chip="Lake Como">Lake Como</button>
+              <button type="button" class="city-chip" data-city-chip="Bern">Bern</button>
+              <button type="button" class="city-chip" data-city-chip="Lucerne">Lucerne</button>
+              <button type="button" class="city-chip" data-city-chip="Geneva">Geneva</button>
+              <button type="button" class="city-chip" data-city-chip="Lugano">Lugano</button>
             </div>
             <span class="results-count" id="results-summary" data-i18n="explore.loading">Loading vehicles...</span>
             <span class="active-dates-badge hidden" id="active-dates-badge"></span>
@@ -276,13 +283,14 @@
             <div class="field-group">
               <label for="filter-location" data-i18n="explore.city">City</label>
               <select id="filter-location">
-                <option value="" data-i18n="explore.allCities">All cities</option>
+                <option value="" data-i18n="explore.allCities">All of Switzerland</option>
                 <option value="Basel">Basel</option>
                 <option value="Zurich">Zurich</option>
-                <option value="Munich">Munich</option>
-                <option value="Lake Como">Lake Como</option>
                 <option value="Bern">Bern</option>
+                <option value="Lucerne">Lucerne</option>
                 <option value="Geneva">Geneva</option>
+                <option value="Lausanne">Lausanne</option>
+                <option value="Lugano">Lugano</option>
               </select>
             </div>
             <div class="field-group">
@@ -1234,7 +1242,7 @@
   </dialog>
 
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
-  <script src="/static/i18n.js?v=2"></script>
-  <script src="/static/app.js?v=20261218e"></script>
+  <script src="/static/i18n.js?v=3"></script>
+  <script src="/static/app.js?v=20261219"></script>
 </body>
 </html>

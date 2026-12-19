@@ -233,7 +233,7 @@ def become_host_endpoint(current_user: Dict[str, Any] = Depends(get_current_user
 
 @app.get("/api/v1/vehicles", response_model=List[Vehicle], tags=["Vehicles"])
 def get_vehicles(
-    location: Optional[str] = Query(default=None, description="Filter by city (e.g., Basel, Zurich, Munich, Lake Como)"),
+    location: Optional[str] = Query(default=None, description="Filter by any Swiss city or town (e.g., Basel, Zurich, Bern, Geneva, Lucerne, Lugano, Lausanne)"),
     start_date: Optional[date] = Query(default=None, description="Desired start date (YYYY-MM-DD)"),
     end_date: Optional[date] = Query(default=None, description="Desired end date (YYYY-MM-DD)"),
     car_type: Optional[str] = Query(default=None, description="Filter by category (Electric, SUV, Convertible, Combi, Sports)"),

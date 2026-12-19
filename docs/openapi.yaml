@@ -183,9 +183,11 @@ paths:
           anyOf:
           - type: string
           - type: 'null'
-          description: Filter by city (e.g., Basel, Zurich, Munich, Lake Como)
+          description: Filter by any Swiss city or town (e.g., Basel, Zurich, Bern,
+            Geneva, Lucerne, Lugano, Lausanne)
           title: Location
-        description: Filter by city (e.g., Basel, Zurich, Munich, Lake Como)
+        description: Filter by any Swiss city or town (e.g., Basel, Zurich, Bern,
+          Geneva, Lucerne, Lugano, Lausanne)
       - name: start_date
         in: query
         required: false

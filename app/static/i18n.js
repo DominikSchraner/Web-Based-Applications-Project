@@ -44,12 +44,12 @@
       "nav.roleMember": "MEMBER",
 
       // Hero
-      "hero.eyebrow": "Peer-to-Peer Car Sharing · Switzerland & Europe",
+      "hero.eyebrow": "Peer-to-Peer Car Sharing · All of Switzerland",
       "hero.titleHtml": 'Rent local cars <span class="gradient-text">in seconds.</span>',
       "hero.lead": "Skip the rental counter. Pick a nearby car on the map, see transparent CHF pricing upfront, and meet the host for a simple handover.",
       "hero.searchAria": "Search available cars",
       "hero.where": "Where",
-      "hero.wherePlaceholder": "Basel, Zurich, Munich, Lake Como...",
+      "hero.wherePlaceholder": "Any Swiss city or town (e.g. Basel, Binningen, Bern)...",
       "hero.pickup": "Pick-up",
       "hero.return": "Return",
       "hero.type": "Type",
@@ -58,7 +58,7 @@
       "hero.trust1": "✓ Server-verified CHF pricing",
       "hero.trust2": "✓ Live double-booking protection",
       "hero.trust3": "✓ 1-on-1 host chat & handover",
-      "hero.artPill": "Basel · Zurich · Munich · Lake Como — Ready to drive",
+      "hero.artPill": "Available across Switzerland — Search any city or town",
 
       // Explore Toolbar, Filters & Cards
       "explore.cityGroupAria": "Filter by city",
@@ -597,12 +597,12 @@
       "nav.roleMember": "MITGLIED",
 
       // Hero
-      "hero.eyebrow": "Peer-to-Peer Carsharing · Schweiz & Europa",
+      "hero.eyebrow": "Peer-to-Peer Carsharing · Ganze Schweiz",
       "hero.titleHtml": 'Lokale Autos mieten <span class="gradient-text">in Sekunden.</span>',
       "hero.lead": "Kein Mietwagenschalter. Wähle ein Auto auf der Karte, sieh transparente CHF-Preise sofort und triff den Host zur einfachen Übergabe.",
       "hero.searchAria": "Verfügbare Autos suchen",
       "hero.where": "Ort",
-      "hero.wherePlaceholder": "Basel, Zürich, München, Comer See...",
+      "hero.wherePlaceholder": "Beliebige Schweizer Stadt oder Ortschaft (z. B. Basel, Binningen, Bern)...",
       "hero.pickup": "Abholung",
       "hero.return": "Rückgabe",
       "hero.type": "Typ",
@@ -611,7 +611,7 @@
       "hero.trust1": "✓ Server-geprüfte CHF-Preise",
       "hero.trust2": "✓ Schutz vor Doppelbuchungen",
       "hero.trust3": "✓ 1-zu-1 Host-Chat & Übergabe",
-      "hero.artPill": "Basel · Zürich · München · Comer See — Sofort startklar",
+      "hero.artPill": "In der ganzen Schweiz verfügbar — Beliebigen Ort suchen",
 
       // Explore Toolbar, Filters & Cards
       "explore.cityGroupAria": "Nach Stadt filtern",
@@ -1150,12 +1150,12 @@
       "nav.roleMember": "MEMBRE",
 
       // Hero
-      "hero.eyebrow": "Autopartage entre particuliers · Suisse & Europe",
+      "hero.eyebrow": "Autopartage entre particuliers · Toute la Suisse",
       "hero.titleHtml": 'Louez une voiture locale <span class="gradient-text">en quelques secondes.</span>',
       "hero.lead": "Oubliez le comptoir d'agence. Choisissez un véhicule sur la carte, consultez le prix transparent en CHF et retrouvez l'hôte pour une remise simple.",
       "hero.searchAria": "Rechercher des voitures disponibles",
       "hero.where": "Lieu",
-      "hero.wherePlaceholder": "Bâle, Zurich, Munich, Lac de Côme...",
+      "hero.wherePlaceholder": "Toute ville ou commune suisse (ex. Bâle, Binningen, Berne)...",
       "hero.pickup": "Départ",
       "hero.return": "Retour",
       "hero.type": "Type",
@@ -1164,7 +1164,7 @@
       "hero.trust1": "✓ Prix en CHF vérifiés côté serveur",
       "hero.trust2": "✓ Protection contre les doubles réservations",
       "hero.trust3": "✓ Chat 1-à-1 avec l'hôte & remise",
-      "hero.artPill": "Bâle · Zurich · Munich · Lac de Côme — Prêt à rouler",
+      "hero.artPill": "Disponible dans toute la Suisse — Cherchez n'importe quel lieu",
 
       // Explore Toolbar, Filters & Cards
       "explore.cityGroupAria": "Filtrer par ville",
@@ -1703,12 +1703,12 @@
       "nav.roleMember": "MEMBRO",
 
       // Hero
-      "hero.eyebrow": "Car Sharing tra privati · Svizzera & Europa",
+      "hero.eyebrow": "Car Sharing tra privati · Tutta la Svizzera",
       "hero.titleHtml": 'Noleggia auto locali <span class="gradient-text">in pochi secondi.</span>',
       "hero.lead": "Salta lo sportello. Scegli un'auto vicina sulla mappa, verifica subito i prezzi trasparenti in CHF e incontra l'host per una consegna semplice.",
       "hero.searchAria": "Cerca auto disponibili",
       "hero.where": "Dove",
-      "hero.wherePlaceholder": "Basilea, Zurigo, Monaco, Lago di Como...",
+      "hero.wherePlaceholder": "Qualsiasi città o località svizzera (es. Basilea, Binningen, Berna)...",
       "hero.pickup": "Ritiro",
       "hero.return": "Riconsegna",
       "hero.type": "Tipo",
@@ -1717,7 +1717,7 @@
       "hero.trust1": "✓ Prezzi CHF verificati dal server",
       "hero.trust2": "✓ Protezione contro doppie prenotazioni",
       "hero.trust3": "✓ Chat 1-a-1 con l'host e consegna",
-      "hero.artPill": "Basilea · Zurigo · Monaco · Lago di Como — Pronto a partire",
+      "hero.artPill": "Disponibile in tutta la Svizzera — Cerca qualsiasi località",
 
       // Explore Toolbar, Filters & Cards
       "explore.cityGroupAria": "Filtra per città",
