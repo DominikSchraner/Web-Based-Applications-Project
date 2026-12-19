@@ -148,7 +148,7 @@ Full OpenAPI 3.1 contract: [`docs/openapi.yaml`](docs/openapi.yaml) (and live Sw
 
 > **Why we include demo accounts:** For convenient testing, coaching demos, and grading, EasyDrive seeds 5 ready-to-use demo accounts (including a quick navbar Demo Switcher and `POST /api/v1/reset`) so reviewers can immediately test renter flows (with and without a saved driver's license), host onboarding (`is_host = false` vs. `is_host = true`), and Admin governance without creating accounts from scratch.
 >
-> **Real-world production note:** In a real-world production deployment, **all hardcoded demo accounts, default demo passwords, the navbar Demo Account Switcher, and the public `POST /api/v1/reset` endpoint would obviously be removed**, and replaced with standard email verification, password reset flows, and rate limiting.
+> **Real-world production note:** In a real-world production deployment, **all hardcoded demo accounts, default demo passwords, the navbar Demo Account Switcher, the public `POST /api/v1/reset` endpoint, and the developer footer links (`Swagger API Docs` & `API Health`) would obviously be removed** from the end-user UI, and replaced with standard email verification, password reset flows, and rate limiting. The `Swagger API Docs` (`/docs`) and `API Health` (`/api/v1/health`) links are intentionally kept in the footer here so reviewers and lecturers can inspect the OpenAPI contract and verify the active database backend (Supabase vs. SQLite) in one click.
 
 | Name | Email | Password | Role | Host Status | User ID |
 |---|---|---|---|---|---|
@@ -235,7 +235,7 @@ pytest -v
 
 **Known Limitations (Course Scope):**
 - **Mock Payment:** Credit card details are stored as demo text fields—no real PCI-DSS payment gateway (Stripe/Twint) is integrated.
-- **Demo Accounts & Reset Route:** Included strictly for coursework testing and grading; would be removed in production.
+- **Demo Accounts, Reset Route & Developer Footer Links:** Seeded demo accounts, `POST /api/v1/reset`, and the footer links to `Swagger API Docs` (`/docs`) and `API Health` (`/api/v1/health`) are included strictly for coursework testing, API inspection, and grading; in a real-world production app they would be removed from the consumer UI.
 - **In-App Notifications Only:** No SMTP email or mobile push notifications are connected.
 
 ---
