@@ -1604,6 +1604,22 @@ components:
           type: boolean
           title: Handover Checkout Confirmed
           default: false
+        handover_checkin_renter_confirmed:
+          type: boolean
+          title: Handover Checkin Renter Confirmed
+          default: false
+        handover_checkin_host_confirmed:
+          type: boolean
+          title: Handover Checkin Host Confirmed
+          default: false
+        handover_checkout_renter_confirmed:
+          type: boolean
+          title: Handover Checkout Renter Confirmed
+          default: false
+        handover_checkout_host_confirmed:
+          type: boolean
+          title: Handover Checkout Host Confirmed
+          default: false
       type: object
       required:
       - booking_id

@@ -728,6 +728,10 @@ def _row_to_booking(row: sqlite3.Row) -> Dict[str, Any]:
         "has_review": bool(row["has_review"]) if "has_review" in keys else False,
         "handover_checkin_confirmed": bool(row["handover_checkin_confirmed"]) if "handover_checkin_confirmed" in keys else False,
         "handover_checkout_confirmed": bool(row["handover_checkout_confirmed"]) if "handover_checkout_confirmed" in keys else False,
+        "handover_checkin_renter_confirmed": bool(row["handover_checkin_renter_confirmed"]) if "handover_checkin_renter_confirmed" in keys else False,
+        "handover_checkin_host_confirmed": bool(row["handover_checkin_host_confirmed"]) if "handover_checkin_host_confirmed" in keys else False,
+        "handover_checkout_renter_confirmed": bool(row["handover_checkout_renter_confirmed"]) if "handover_checkout_renter_confirmed" in keys else False,
+        "handover_checkout_host_confirmed": bool(row["handover_checkout_host_confirmed"]) if "handover_checkout_host_confirmed" in keys else False,
     }
     if "vehicle_name" in keys:
         data["vehicle_name"] = row["vehicle_name"]
@@ -994,7 +998,23 @@ _BOOKING_SELECT_SQL = """
                 WHERE hp.booking_id = b.booking_id AND hp.phase = 'CHECK_OUT'
             ),
             0
-        ) AS handover_checkout_confirmed
+        ) AS handover_checkout_confirmed,
+        COALESCE(
+            (SELECT hp.renter_confirmed FROM handover_protocols hp WHERE hp.booking_id = b.booking_id AND hp.phase = 'CHECK_IN'),
+            0
+        ) AS handover_checkin_renter_confirmed,
+        COALESCE(
+            (SELECT hp.host_confirmed FROM handover_protocols hp WHERE hp.booking_id = b.booking_id AND hp.phase = 'CHECK_IN'),
+            0
+        ) AS handover_checkin_host_confirmed,
+        COALESCE(
+            (SELECT hp.renter_confirmed FROM handover_protocols hp WHERE hp.booking_id = b.booking_id AND hp.phase = 'CHECK_OUT'),
+            0
+        ) AS handover_checkout_renter_confirmed,
+        COALESCE(
+            (SELECT hp.host_confirmed FROM handover_protocols hp WHERE hp.booking_id = b.booking_id AND hp.phase = 'CHECK_OUT'),
+            0
+        ) AS handover_checkout_host_confirmed
     FROM bookings b
     LEFT JOIN vehicles v ON v.vehicle_id = b.vehicle_id
     LEFT JOIN users o ON o.user_id = v.owner_id

@@ -40,6 +40,7 @@ const state = {
   modalPhotos: [],
   modalPhotoIndex: 0,
   calendarMonth: new Date(new Date().getFullYear(), new Date().getMonth(), 1),
+  calendarPickingEnd: false,
   vehicleFormPhotos: [],
   selectedVehicleReviews: [],
   activeAuthTab: "login",
@@ -686,13 +687,13 @@ function buildVehicleQueryParams() {
   const q = document.getElementById("filter-q").value.trim();
   const { start_date, end_date } = state.searchDates;
 
-  if (location) params.set("location", location);
+  if (location && !state.nearLocation) params.set("location", location);
   if (category) params.set("category", category);
   if (fuel) params.set("fuel_type", fuel);
   if (transmission) params.set("transmission", transmission);
   if (seats) params.set("min_seats", seats);
   if (maxRate) params.set("max_daily_rate", maxRate);
-  if (q) params.set("q", q);
+  if (q && !state.nearLocation) params.set("q", q);
   if (start_date && end_date) {
     params.set("start_date", start_date);
     params.set("end_date", end_date);
@@ -1218,6 +1219,7 @@ async function openBookingDialog(vehicleId) {
   document.getElementById("bd-checkout-form-wrap").classList.remove("hidden");
   document.getElementById("bd-payment-success").classList.add("hidden");
   state.lastCreatedBooking = null;
+  state.calendarPickingEnd = false;
   setBookingStep(1);
 
   try {
@@ -1492,7 +1494,8 @@ async function loadRenterBookingsView() {
 
     listEl.innerHTML = filtered
       .map((b) => {
-        const canCancel = b.status === "PENDING" || b.status === "CONFIRMED";
+        const canCancel =
+          (b.status === "PENDING" || b.status === "CONFIRMED") && !b.handover_checkin_confirmed;
         const canHandover = b.status !== "CANCELLED";
         const canReview = b.status === "COMPLETED" && !b.has_review;
         const unreadPill =
@@ -1509,6 +1512,30 @@ async function loadRenterBookingsView() {
             : b.handover_checkin_confirmed
             ? tr("trips.handoverIn")
             : tr("trips.handoverProtocol");
+        const custodyBadge =
+          b.status === "CONFIRMED" && b.handover_checkout_confirmed
+            ? `<span class="custody-pill custody-pill-done">${escapeHtml(tr("trips.returnedBadge"))}</span>`
+            : b.status === "CONFIRMED" && b.handover_checkout_renter_confirmed && !b.handover_checkout_confirmed
+            ? `<span class="custody-pill custody-pill-waiting">${escapeHtml(tr("trips.returnWaitingHostBadge"))}</span>`
+            : b.status === "CONFIRMED" && b.handover_checkin_confirmed
+            ? `<span class="custody-pill custody-pill-active">${escapeHtml(tr("trips.withYouBadge"))}</span>`
+            : b.status === "CONFIRMED" && b.handover_checkin_renter_confirmed
+            ? `<span class="custody-pill custody-pill-waiting">${escapeHtml(tr("trips.pickupWaitingHostBadge"))}</span>`
+            : "";
+        let handoverActionHtml = "";
+        if (b.status === "CONFIRMED" && !b.handover_checkin_renter_confirmed && !b.handover_checkin_confirmed) {
+          handoverActionHtml = `<button class="btn btn-primary btn-sm" data-open-handover="${b.booking_id}" data-handover-phase="CHECK_IN">${escapeHtml(tr("trips.confirmPickupBtn"))}</button>`;
+        } else if (
+          b.status === "CONFIRMED" &&
+          b.handover_checkin_confirmed &&
+          !b.handover_checkout_renter_confirmed &&
+          !b.handover_checkout_confirmed
+        ) {
+          handoverActionHtml = `<button class="btn btn-primary btn-sm" data-open-handover="${b.booking_id}" data-handover-phase="CHECK_OUT">${escapeHtml(tr("trips.returnVehicleBtn"))}</button>`;
+        } else if (canHandover) {
+          const defaultPhase = b.handover_checkin_confirmed ? "CHECK_OUT" : "CHECK_IN";
+          handoverActionHtml = `<button class="btn btn-outline btn-sm" data-open-handover="${b.booking_id}" data-handover-phase="${defaultPhase}">${escapeHtml(handoverLabel)}</button>`;
+        }
         return `
           <article class="booking-card">
             <div class="booking-card-top">
@@ -1516,7 +1543,10 @@ async function loadRenterBookingsView() {
                 <h3>${escapeHtml(b.vehicle_name || `Vehicle #${b.vehicle_id}`)}</h3>
                 <span class="muted-note">${escapeHtml(tr("trips.bookingNumber", { id: b.booking_id }))} · ${escapeHtml(b.vehicle_location || "Switzerland")}</span>
               </div>
-              <span class="status-badge status-${escapeHtml(b.status)}">${escapeHtml(trVal("status", b.status))}</span>
+              <div style="display:flex; flex-direction:column; align-items:flex-end; gap:0.35rem;">
+                <span class="status-badge status-${escapeHtml(b.status)}">${escapeHtml(trVal("status", b.status))}</span>
+                ${custodyBadge}
+              </div>
             </div>
             <div class="booking-meta-grid">
               <div><strong>${escapeHtml(tr("trips.pickupLabel"))}</strong><br/>${escapeHtml(b.start_date)}</div>
@@ -1539,11 +1569,7 @@ async function loadRenterBookingsView() {
                 <button class="btn btn-outline btn-sm" data-open-chat="${b.booking_id}">
                   ${escapeHtml(tr("trips.chat"))}${b.messages_count ? ` (${b.messages_count})` : ""}${unreadPill}
                 </button>
-                ${
-                  canHandover
-                    ? `<button class="btn btn-outline btn-sm" data-open-handover="${b.booking_id}">${escapeHtml(handoverLabel)}</button>`
-                    : ""
-                }
+                ${handoverActionHtml}
                 ${
                   canReview
                     ? `<button class="btn btn-primary btn-sm" data-open-review="${b.booking_id}">${escapeHtml(tr("trips.leaveReview"))}</button>`
@@ -1555,6 +1581,8 @@ async function loadRenterBookingsView() {
               ${
                 canCancel
                   ? `<button class="btn btn-danger-outline btn-sm" data-cancel-booking="${b.booking_id}">${escapeHtml(tr("trips.cancel"))}</button>`
+                  : b.status === "CONFIRMED" && b.handover_checkin_confirmed && !b.handover_checkout_confirmed
+                  ? `<span class="muted-note">${escapeHtml(tr("trips.inProgress"))}</span>`
                   : `<span class="muted-note">${escapeHtml(tr("trips.finalized"))}</span>`
               }
             </div>
@@ -1571,7 +1599,9 @@ async function loadRenterBookingsView() {
     });
 
     listEl.querySelectorAll("[data-open-handover]").forEach((btn) => {
-      btn.addEventListener("click", () => openHandoverDialog(Number(btn.dataset.openHandover)));
+      btn.addEventListener("click", () =>
+        openHandoverDialog(Number(btn.dataset.openHandover), btn.dataset.handoverPhase || null)
+      );
     });
 
     listEl.querySelectorAll("[data-open-review]").forEach((btn) => {
@@ -1820,8 +1850,33 @@ function renderHostBookingsTable(bookings) {
         `<button class="btn btn-outline btn-sm" data-host-chat="${b.booking_id}">${escapeHtml(tr("trips.chat"))}${b.messages_count ? ` (${b.messages_count})` : ""}${unreadPill}</button>`
       );
       if (b.status !== "CANCELLED") {
+        const hostHoPhase =
+          b.status === "CONFIRMED" && b.handover_checkin_confirmed && !b.handover_checkout_confirmed
+            ? "CHECK_OUT"
+            : "CHECK_IN";
+        const hostNeedsCheckin = b.status === "CONFIRMED" && b.handover_checkin_renter_confirmed && !b.handover_checkin_host_confirmed;
+        const hostNeedsCheckout = b.status === "CONFIRMED" && b.handover_checkout_renter_confirmed && !b.handover_checkout_host_confirmed;
+        const hostDoneCheckinWaiting = b.status === "CONFIRMED" && b.handover_checkin_host_confirmed && !b.handover_checkin_confirmed;
+        const hostDoneCheckoutWaiting = b.status === "CONFIRMED" && b.handover_checkout_host_confirmed && !b.handover_checkout_confirmed;
+        const hostHoBtnClass =
+          hostNeedsCheckin || hostNeedsCheckout
+            ? "btn btn-primary btn-sm"
+            : hostDoneCheckinWaiting || hostDoneCheckoutWaiting
+            ? "btn btn-handover-done btn-sm"
+            : "btn btn-outline btn-sm";
+        const hostHoLabel = hostNeedsCheckin
+          ? tr("host.confirmHandoverBtn")
+          : hostNeedsCheckout
+          ? tr("host.confirmReturnBtn")
+          : hostDoneCheckinWaiting
+          ? tr("host.handoverDoneWaitingBtn")
+          : hostDoneCheckoutWaiting
+          ? tr("host.returnDoneWaitingBtn")
+          : b.status === "CONFIRMED" && b.handover_checkin_confirmed && !b.handover_checkout_confirmed
+          ? tr("host.returnBtn")
+          : tr("host.handover");
         actions.push(
-          `<button class="btn btn-outline btn-sm" data-host-handover="${b.booking_id}">${escapeHtml(tr("host.handover"))}</button>`
+          `<button class="${hostHoBtnClass}" data-host-handover="${b.booking_id}" data-handover-phase="${hostHoPhase}">${escapeHtml(hostHoLabel)}</button>`
         );
       }
       if (b.status === "PENDING") {
@@ -1832,13 +1887,32 @@ function renderHostBookingsTable(bookings) {
           `<button class="btn btn-danger-outline btn-sm" data-host-status="CANCELLED" data-booking-id="${b.booking_id}">${escapeHtml(tr("host.decline"))}</button>`
         );
       } else if (b.status === "CONFIRMED") {
-        actions.push(
-          `<button class="btn btn-primary btn-sm" data-host-status="COMPLETED" data-booking-id="${b.booking_id}">${escapeHtml(tr("host.complete"))}</button>`
-        );
-        actions.push(
-          `<button class="btn btn-danger-outline btn-sm" data-host-status="CANCELLED" data-booking-id="${b.booking_id}">${escapeHtml(tr("trips.cancel"))}</button>`
-        );
+        if (b.handover_checkout_confirmed) {
+          actions.push(
+            `<button class="btn btn-primary btn-sm" data-host-status="COMPLETED" data-booking-id="${b.booking_id}">${escapeHtml(tr("host.complete"))}</button>`
+          );
+        }
+        if (!b.handover_checkin_confirmed) {
+          actions.push(
+            `<button class="btn btn-danger-outline btn-sm" data-host-status="CANCELLED" data-booking-id="${b.booking_id}">${escapeHtml(tr("trips.cancel"))}</button>`
+          );
+        }
       }
+
+      const hostCustodyBadge =
+        b.status === "CONFIRMED" && b.handover_checkout_confirmed
+          ? `<div style="margin-top:4px;"><span class="custody-pill custody-pill-done">${escapeHtml(tr("host.returnedBadge"))}</span></div>`
+          : b.status === "CONFIRMED" && b.handover_checkout_renter_confirmed && !b.handover_checkout_host_confirmed
+          ? `<div style="margin-top:4px;"><span class="custody-pill custody-pill-waiting">${escapeHtml(tr("host.returnPendingBadge"))}</span></div>`
+          : b.status === "CONFIRMED" && b.handover_checkout_host_confirmed && !b.handover_checkout_confirmed
+          ? `<div style="margin-top:4px;"><span class="custody-pill custody-pill-waiting">${escapeHtml(tr("host.returnWaitingRenterBadge"))}</span></div>`
+          : b.status === "CONFIRMED" && b.handover_checkin_confirmed
+          ? `<div style="margin-top:4px;"><span class="custody-pill custody-pill-active">${escapeHtml(tr("host.withCustomerBadge"))}</span></div>`
+          : b.status === "CONFIRMED" && b.handover_checkin_renter_confirmed && !b.handover_checkin_host_confirmed
+          ? `<div style="margin-top:4px;"><span class="custody-pill custody-pill-waiting">${escapeHtml(tr("host.pickupPendingBadge"))}</span></div>`
+          : b.status === "CONFIRMED" && b.handover_checkin_host_confirmed && !b.handover_checkin_confirmed
+          ? `<div style="margin-top:4px;"><span class="custody-pill custody-pill-waiting">${escapeHtml(tr("host.pickupWaitingRenterBadge"))}</span></div>`
+          : "";
 
       return `
         <tr>
@@ -1853,7 +1927,7 @@ function renderHostBookingsTable(bookings) {
             <strong>${formatCHF(b.total_price_chf)}</strong><br/>
             <span class="muted-note">${escapeHtml(trVal("payment", b.payment_status || "PAID"))}</span>
           </td>
-          <td><span class="status-badge status-${escapeHtml(b.status)}">${escapeHtml(trVal("status", b.status))}</span></td>
+          <td><span class="status-badge status-${escapeHtml(b.status)}">${escapeHtml(trVal("status", b.status))}</span>${hostCustodyBadge}</td>
           <td><div class="table-actions">${actions.join("")}</div></td>
         </tr>
       `;
@@ -1868,13 +1942,23 @@ function renderHostBookingsTable(bookings) {
   });
 
   tbody.querySelectorAll("[data-host-handover]").forEach((btn) => {
-    btn.addEventListener("click", () => openHandoverDialog(Number(btn.dataset.hostHandover)));
+    btn.addEventListener("click", () =>
+      openHandoverDialog(Number(btn.dataset.hostHandover), btn.dataset.handoverPhase || null)
+    );
   });
 
   tbody.querySelectorAll("[data-host-status]").forEach((btn) => {
     btn.addEventListener("click", async () => {
       const bookingId = Number(btn.dataset.bookingId);
       const nextStatus = btn.dataset.hostStatus;
+      if (nextStatus === "CANCELLED") {
+        const target = bookings.find((item) => item.booking_id === bookingId);
+        const confirmMsg = tr("host.cancelConfirm", {
+          id: bookingId,
+          amount: formatCHF(target ? target.total_price_chf : 0),
+        });
+        if (!window.confirm(confirmMsg)) return;
+      }
       try {
         await apiFetch(`/api/v1/bookings/${bookingId}`, {
           method: "PATCH",
@@ -1987,18 +2071,24 @@ async function handleChatSubmit(event) {
 // Manual In-Person Handover Protocol <dialog>
 // ---------------------------------------------------------------------------
 
-async function openHandoverDialog(bookingId) {
+async function openHandoverDialog(bookingId, initialPhase = null) {
   if (!state.user) {
     openAuthDialog("login");
     return;
   }
   hideAlert("ho-feedback");
-  state.activeHandoverPhase = "CHECK_IN";
   state.pendingHandoverPhotos = [];
 
   try {
     const data = await apiFetch(`/api/v1/bookings/${bookingId}/handover`);
     state.activeHandover = data;
+    if (initialPhase === "CHECK_IN" || initialPhase === "CHECK_OUT") {
+      state.activeHandoverPhase = initialPhase;
+    } else if (data.check_in?.both_confirmed && !data.check_out?.both_confirmed) {
+      state.activeHandoverPhase = "CHECK_OUT";
+    } else {
+      state.activeHandoverPhase = "CHECK_IN";
+    }
     document.getElementById("ho-booking-id").value = data.booking_id;
 
     renderHandoverPhase();
@@ -2046,6 +2136,21 @@ function renderHandoverPhase() {
   const isHostOrAdmin = state.user.user_id === data.owner_id || state.user.role === "admin";
   const isRenter = state.user.user_id === data.renter_id;
 
+  const custodyBanner = document.getElementById("ho-custody-banner");
+  if (custodyBanner) {
+    custodyBanner.classList.remove("hidden", "is-returned");
+    if (data.check_out?.both_confirmed) {
+      custodyBanner.textContent = tr("handover.custodyReturned");
+      custodyBanner.classList.add("is-returned");
+    } else if (data.check_in?.both_confirmed) {
+      custodyBanner.textContent = isRenter ? tr("handover.custodyWithYou") : tr("handover.custodyWithCustomer");
+    } else if (data.booking_status === "CONFIRMED") {
+      custodyBanner.textContent = isRenter ? tr("handover.custodyReadyRenter") : tr("handover.custodyReadyHost");
+    } else {
+      custodyBanner.classList.add("hidden");
+    }
+  }
+
   const licenseCheckbox = document.getElementById("ho-license-checked");
   licenseCheckbox.checked = Boolean(proto.license_checked_by_host);
   licenseCheckbox.disabled = !isHostOrAdmin;
@@ -2090,13 +2195,22 @@ function renderHandoverPhase() {
       .join("");
   }
 
-  // Confirm button text
+  // Confirm button text & state
   const confirmBtn = document.getElementById("btn-ho-confirm");
   const mySideConfirmed = (isRenter && proto.renter_confirmed) || (isHostOrAdmin && proto.host_confirmed);
   const phaseLabel = tr(state.activeHandoverPhase === "CHECK_IN" ? "handover.phaseCheckin" : "handover.phaseCheckout");
-  confirmBtn.textContent = mySideConfirmed
-    ? tr("handover.confirmedByYou", { phase: phaseLabel })
-    : tr("handover.confirmPhaseBtn", { phase: phaseLabel });
+  confirmBtn.disabled = Boolean(mySideConfirmed);
+  if (mySideConfirmed) {
+    confirmBtn.textContent = tr("handover.confirmedByYou", { phase: phaseLabel });
+  } else if (state.activeHandoverPhase === "CHECK_IN") {
+    confirmBtn.textContent = isRenter
+      ? tr("handover.confirmPickupRenterBtn")
+      : tr("handover.confirmPickupHostBtn");
+  } else {
+    confirmBtn.textContent = isRenter
+      ? tr("handover.returnVehicleRenterBtn")
+      : tr("handover.returnVehicleHostBtn");
+  }
 }
 
 async function submitHandoverUpdate({ confirm = false, newPhotos = [] } = {}) {
@@ -2811,6 +2925,7 @@ function bindEvents() {
     clearNearBtn.addEventListener("click", () => {
       state.nearLocation = null;
       document.getElementById("hero-location").value = "";
+      document.getElementById("filter-q").value = "";
       fetchAndRenderVehicles();
     });
   }
@@ -2855,7 +2970,8 @@ function bindEvents() {
   let searchDebounce = null;
   document.getElementById("filter-q").addEventListener("input", () => {
     clearTimeout(searchDebounce);
-    searchDebounce = setTimeout(fetchAndRenderVehicles, 220);
+    state.nearLocation = null;
+    searchDebounce = setTimeout(fetchAndRenderVehicles, 260);
   });
   document.getElementById("btn-reset-filters").addEventListener("click", resetExploreFilters);
 
@@ -3211,13 +3327,22 @@ function renderAvailabilityCalendar() {
       if (clicked < today) return;
       const startInput = document.getElementById("bd-start-date");
       const endInput = document.getElementById("bd-end-date");
-      if (!startInput.value || startInput.value < today || (startInput.value && endInput.value && clicked <= startInput.value)) {
+
+      // 1st click (or clicking <= start date) sets a new Start Date; 2nd click (> start date) sets End Date
+      if (
+        !state.calendarPickingEnd ||
+        !startInput.value ||
+        startInput.value < today ||
+        clicked <= startInput.value
+      ) {
         startInput.value = clicked;
         const nextDayIso = addDaysIso(clicked, 1);
         endInput.min = nextDayIso;
         endInput.value = nextDayIso;
+        state.calendarPickingEnd = true;
       } else {
         endInput.value = clicked;
+        state.calendarPickingEnd = false;
       }
       updateBookingLiveCalculation();
       renderAvailabilityCalendar();

@@ -80,7 +80,7 @@
     "daily_rate_chf": 125.00,
     "is_active": true,
     "rating": 5.0,
-    "image_url": "https://images.unsplash.com/photo-1555215695-3004980ad54e?auto=format&fit=crop&w=800&q=80",
+    "image_url": "https://images.unsplash.com/photo-1555215695-3004980ad54e?auto=format&fit=crop&w=800&q=80"
   },
   {
     "vehicle_id": 302,
@@ -100,7 +100,7 @@
     "daily_rate_chf": 240.00,
     "is_active": true,
     "rating": 5.0,
-    "image_url": "https://images.unsplash.com/photo-1583121274602-3e2820c69888?auto=format&fit=crop&w=800&q=80",
+    "image_url": "https://images.unsplash.com/photo-1583121274602-3e2820c69888?auto=format&fit=crop&w=800&q=80"
   },
   {
     "vehicle_id": 303,
@@ -120,7 +120,7 @@
     "daily_rate_chf": 75.00,
     "is_active": true,
     "rating": 4.9,
-    "image_url": "https://images.unsplash.com/photo-1533473359331-0135ef1b58bf?auto=format&fit=crop&w=800&q=80",
+    "image_url": "https://images.unsplash.com/photo-1533473359331-0135ef1b58bf?auto=format&fit=crop&w=800&q=80"
   },
   {
     "vehicle_id": 304,
@@ -140,7 +140,7 @@
     "daily_rate_chf": 165.00,
     "is_active": true,
     "rating": 4.9,
-    "image_url": "https://images.unsplash.com/photo-1503376780353-7e6692767b70?auto=format&fit=crop&w=800&q=80",
+    "image_url": "https://images.unsplash.com/photo-1503376780353-7e6692767b70?auto=format&fit=crop&w=800&q=80"
   },
   {
     "vehicle_id": 305,
@@ -160,6 +160,6 @@
     "daily_rate_chf": 98.00,
     "is_active": true,
     "rating": 5.0,
-    "image_url": "https://images.unsplash.com/photo-1502877338535-766e1452684a?auto=format&fit=crop&w=800&q=80",
+    "image_url": "https://images.unsplash.com/photo-1502877338535-766e1452684a?auto=format&fit=crop&w=800&q=80"
   }
 ]

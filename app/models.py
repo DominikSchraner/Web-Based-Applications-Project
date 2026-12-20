@@ -313,6 +313,10 @@ class Booking(BaseModel):
     has_review: bool = False
     handover_checkin_confirmed: bool = False
     handover_checkout_confirmed: bool = False
+    handover_checkin_renter_confirmed: bool = False
+    handover_checkin_host_confirmed: bool = False
+    handover_checkout_renter_confirmed: bool = False
+    handover_checkout_host_confirmed: bool = False
 
 
 # ---------------------------------------------------------------------------
