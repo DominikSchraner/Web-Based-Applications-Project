@@ -2,7 +2,7 @@
 
 **Current stage:** Final Release — Complete Full-Stack Web Application (Milestones 1, 2, and 3 integrated: FastAPI + Dual-Mode Supabase PostgreSQL / Local SQLite + Interactive Multi-Language Web UI + Proximity Map Search + Role- & Object-Level Access Control + Docker & Render Deployment).
 
-- **Group Presentation Recording (≤ 20 min):** `[Add accessible Moodle / OneDrive / SwitchTube recording link before submission]`
+- **Group Presentation Recording (≤ 20 min):** https://youtu.be/xCcpWqPD25M
 - **Live Cloud Deployment (Render Free Tier + Supabase):** https://web-based-applications-project.onrender.com/ *(Note: Render Free Tier spins down after inactivity; the first page load may take ~30–50 seconds.)*
 
 ---
